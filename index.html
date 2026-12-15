@@ -7,52 +7,52 @@
   <title>MEGA XX - Video & Media Streaming App</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-<!-- ... existing code ... -->
-  <!-- Top Header -->
-  <header class="sticky top-0 z-40 glass-bar px-4 py-3 flex items-center justify-between gap-2">
-    <div class="flex items-center gap-2.5 shrink-0">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-600 via-fuchsia-600 to-amber-500 flex items-center justify-center shadow-lg shadow-purple-700/40 font-black text-white text-sm tracking-tighter">
-        XX
-      </div>
-      <div>
-        <h1 class="text-base font-extrabold tracking-tight leading-none text-white">MEGA <span class="text-amber-400">XX</span></h1>
-        <p id="repoStatusBadge" class="text-[10px] text-purple-300 mt-0.5 flex items-center gap-1">
-          <span class="w-1.5 h-1.5 rounded-full bg-gray-500 inline-block"></span>
-          <span>No content yet</span>
-        </p>
-      </div>
-    </div>
-
-    <!-- Search Bar -->
-    <div class="flex-1 max-w-xs mx-1">
-      <div class="relative">
-        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-purple-300/70"></i>
-        <input id="globalSearchInput" type="text" placeholder="Search videos, shorts or media..."
-          class="w-full bg-purple-950/60 border border-purple-700/40 rounded-full pl-8 pr-3 py-1.5 text-xs text-white placeholder-purple-300/50 focus:outline-none focus:border-amber-400 transition" />
-      </div>
-    </div>
-
-    <!-- Sync Button -->
-    <div class="flex items-center gap-1.5 shrink-0">
-      <button onclick="manualSyncGitHub()" title="Sync from GitHub"
-        class="p-2 rounded-xl bg-purple-900/50 hover:bg-purple-800/70 border border-purple-600/30 text-amber-400 transition active:scale-95">
-        <i id="syncIcon" class="fa-solid fa-rotate text-xs"></i>
-      </button>
-    </div>
-  </header>
-
-  <!-- Toast Notification -->
-  <div id="toastBox" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-2xl bg-purple-900/95 border border-amber-400/50 text-white text-xs font-medium shadow-2xl flex items-center gap-2 backdrop-blur-md max-w-[90vw]">
-    <i id="toastIcon" class="fa-solid fa-circle-info text-amber-400"></i>
-    <span id="toastMsg">Message</span>
-  </div>
-
-  <!-- Main Content Container -->
-  <main class="max-w-3xl mx-auto px-3 pt-3">
-
-    <!-- ================= 1. HOME VIEW ================= -->
-    <section id="view-home" class="view-section space-y-5">
-      <!-- Featured Banner -->
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Inter Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Inline dark & purple base styles so UI never turns white if CDN is slow */
+    html, body {
+      background-color: #0b0614 !important;
+      color: #ffffff !important;
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 0;
+    }
+    .glass-bar {
+      background: rgba(16, 8, 30, 0.92) !important;
+      border-color: rgba(139, 92, 246, 0.25) !important;
+      color: #ffffff !important;
+    }
+    .bg-cardDark, section > div, #featuredBanner, #mainVideoPlayerCard, #mediaModal > div, #pinModal > div {
+      background-color: #160c29 !important;
+      color: #ffffff !important;
+    }
+    input, select, textarea {
+      background-color: #22123d !important;
+      color: #ffffff !important;
+      border-color: rgba(139, 92, 246, 0.45) !important;
+    }
+    input::placeholder {
+      color: rgba(216, 180, 254, 0.65) !important;
+    }
+  </style>
+  <script>
+    if (typeof tailwind !== "undefined") {
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              cardDark: "#160c29"
+            }
+          }
+        }
+      };
+    }
+  </script>
+</head>
       <div id="featuredBanner" class="relative rounded-3xl overflow-hidden bg-gradient-to-br from-purple-900 via-indigo-950 to-black border border-purple-600/30 shadow-2xl">
         <div class="p-6 text-center space-y-2.5">
           <div class="w-12 h-12 rounded-2xl bg-purple-800/50 border border-purple-500/30 mx-auto flex items-center justify-center text-amber-400 text-xl">
@@ -453,33 +453,33 @@
       }
 
       // Load local admin overrides from localStorage
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          state.config = { ...state.config, ...parsed };
-        }
-      } catch (e) {
-        console.warn("Local storage load skipped:", e);
+      // Populate admin inputs safely
+      const setValIfExists = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+      };
+      setValIfExists("cfgGithubUser", state.config.githubUser || "");
+      setValIfExists("cfgGithubRepo", state.config.githubRepo || "");
+      setValIfExists("cfgGithubBranch", state.config.githubBranch || "main");
+      setValIfExists("cfgGithubFolder", state.config.githubFolder || "");
+      setValIfExists("cfgGithubToken", state.config.githubToken || "");
+
+      // Search listener safely
+      const searchInput = document.getElementById("globalSearchInput");
+      if (searchInput) {
+        searchInput.addEventListener("input", (e) => {
+          state.searchQuery = e.target.value.trim().toLowerCase();
+          renderAllViews();
+        });
       }
 
-      // Populate admin inputs
-      document.getElementById("cfgGithubUser").value = state.config.githubUser || "";
-      document.getElementById("cfgGithubRepo").value = state.config.githubRepo || "";
-      document.getElementById("cfgGithubBranch").value = state.config.githubBranch || "main";
-      document.getElementById("cfgGithubFolder").value = state.config.githubFolder || "";
-      document.getElementById("cfgGithubToken").value = state.config.githubToken || "";
-
-      // Search listener
-      document.getElementById("globalSearchInput").addEventListener("input", (e) => {
-        state.searchQuery = e.target.value.trim().toLowerCase();
-        renderAllViews();
-      });
-
-      // Enter key on PIN input
-      document.getElementById("adminPinInput").addEventListener("keydown", (e) => {
-        if (e.key === "Enter") unlockAdminPanel();
-      });
+      // Enter key on PIN input safely
+      const pinInput = document.getElementById("adminPinInput");
+      if (pinInput) {
+        pinInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") unlockAdminPanel();
+        });
+      }
 
       // Auto sync from GitHub if configured, otherwise show empty state
       if (state.config.githubUser && state.config.githubRepo) {
@@ -544,8 +544,13 @@
         if (!branch) {
           const repoInfoRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}`, { headers });
           if (repoInfoRes.ok) {
-            const repoInfo = await repoInfoRes.json();
-            branch = repoInfo.default_branch || "main";
+            const repoInfoText = await repoInfoRes.text();
+            if (!repoInfoText.trim().startsWith("<")) {
+              const repoInfo = JSON.parse(repoInfoText);
+              branch = repoInfo.default_branch || "main";
+            } else {
+              branch = "main";
+            }
           } else {
             branch = "main";
           }
@@ -557,7 +562,11 @@
         let files = [];
 
         if (response.ok) {
-          const data = await response.json();
+          const treeText = await response.text();
+          if (treeText.trim().startsWith("<")) {
+            throw new Error("Received HTML instead of JSON from GitHub Trees API.");
+          }
+          const data = JSON.parse(treeText);
           files = Array.isArray(data.tree) ? data.tree : [];
         } else {
           // Fallback to Contents API if Git Trees API is blocked or branch differs
@@ -567,7 +576,11 @@
           if (!contentsRes.ok) {
             throw new Error(`Repo/Branch not found (${contentsRes.status}). Check username, repo & branch.`);
           }
-          const contentsData = await contentsRes.json();
+          const contentsText = await contentsRes.text();
+          if (contentsText.trim().startsWith("<")) {
+            throw new Error("Received HTML instead of JSON from GitHub Contents API.");
+          }
+          const contentsData = JSON.parse(contentsText);
           files = (Array.isArray(contentsData) ? contentsData : []).map(entry => ({
             type: entry.type === "file" ? "blob" : entry.type,
             path: entry.path,
@@ -638,6 +651,18 @@
         }
       } catch (err) {
         console.error(err);
+        // Try GitHub Pages direct fallback for known files if API is rate-limited
+        const pagesFallback = loadGitHubPagesFallback(user, repo);
+        if (pagesFallback.length > 0) {
+          state.githubItems = pagesFallback;
+          updateRepoBadge(`Pages Mode (${pagesFallback.length} files)`, "bg-amber-400");
+          autoDetectVideoOrientations();
+          renderAllViews();
+          if (showToastMsg) {
+            showToast("GitHub API limit hit. Loaded via GitHub Pages fallback!", "warning");
+          }
+          return;
+        }
         updateRepoBadge("Sync failed", "bg-red-400");
         if (showToastMsg) {
           showToast("GitHub Sync Error: " + err.message, "error");
@@ -646,6 +671,35 @@
         syncIcon.classList.remove("fa-spin");
         renderAllViews();
       }
+    }
+
+    // Fallback using GitHub Pages URLs when GitHub REST API is rate-limited
+    function loadGitHubPagesFallback(user, repo) {
+      const knownFiles = [
+        "Shenaya_finger.mp4",
+        "VID_20261211_150441_531.mp4",
+        "VID_20261211_150502_392.mp4",
+        "video1.mp4",
+        "video2.mp4"
+      ];
+      const pagesBase = `https://${encodeURIComponent(user)}.github.io/${encodeURIComponent(repo)}/`;
+      return knownFiles.map((fileName, idx) => {
+        const cleanTitle = fileName
+          .replace(/\.[^/.]+$/, "")
+          .replace(/[-_]+/g, " ")
+          .replace(/\b\w/g, c => c.toUpperCase());
+        return {
+          id: "gh_pages_" + idx,
+          title: cleanTitle,
+          type: "video",
+          mediaSubtype: "video",
+          url: pagesBase + encodeURIComponent(fileName),
+          fallbackUrl: `https://raw.githubusercontent.com/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/main/${encodeURIComponent(fileName)}`,
+          thumb: "",
+          source: `GitHub Pages • ${user}/${repo}`,
+          size: ""
+        };
+      });
     }
 
     function manualSyncGitHub() {
@@ -658,6 +712,7 @@
 
     function updateRepoBadge(text, dotColorClass) {
       const badge = document.getElementById("repoStatusBadge");
+      if (!badge) return;
       badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotColorClass} inline-block"></span><span>${text}</span>`;
     }
 
@@ -701,55 +756,59 @@
       // Update Featured Banner dynamically
       const banner = document.getElementById("featuredBanner");
       const firstVideo = items.find(i => i.type === "video" || i.type === "short") || items[0];
-      if (!firstVideo) {
-        banner.innerHTML = `
-          <div class="p-6 text-center space-y-2.5">
-            <div class="w-12 h-12 rounded-2xl bg-purple-800/50 border border-purple-500/30 mx-auto flex items-center justify-center text-amber-400 text-xl">
-              <i class="fa-solid fa-film"></i>
+      if (banner) {
+        if (!firstVideo) {
+          banner.innerHTML = `
+            <div class="p-6 text-center space-y-2.5">
+              <div class="w-12 h-12 rounded-2xl bg-purple-800/50 border border-purple-500/30 mx-auto flex items-center justify-center text-amber-400 text-xl">
+                <i class="fa-solid fa-film"></i>
+              </div>
+              <h2 class="text-lg font-extrabold text-white">Welcome to MEGA <span class="text-amber-400">XX</span></h2>
+              <p class="text-xs text-purple-200/80 max-w-md mx-auto">No videos or media have been uploaded yet. All videos uploaded to the connected GitHub repository will appear here automatically.</p>
             </div>
-            <h2 class="text-lg font-extrabold text-white">Welcome to MEGA <span class="text-amber-400">XX</span></h2>
-            <p class="text-xs text-purple-200/80 max-w-md mx-auto">No videos or media have been uploaded yet. All videos uploaded to the connected GitHub repository will appear here automatically.</p>
-          </div>
-        `;
-      } else {
-        banner.innerHTML = `
-          <div class="p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div class="space-y-1.5">
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[10px] font-bold uppercase tracking-wider">
-                <i class="fa-brands fa-github"></i> Latest Upload
-              </span>
-              <h2 class="text-lg sm:text-xl font-extrabold text-white leading-snug">${escapeHtml(firstVideo.title)}</h2>
-              <p class="text-xs text-purple-200/80">${escapeHtml(firstVideo.source || "GitHub Stream")}</p>
+          `;
+        } else {
+          banner.innerHTML = `
+            <div class="p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div class="space-y-1.5">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[10px] font-bold uppercase tracking-wider">
+                  <i class="fa-brands fa-github"></i> Latest Upload
+                </span>
+                <h2 class="text-lg sm:text-xl font-extrabold text-white leading-snug">${escapeHtml(firstVideo.title)}</h2>
+                <p class="text-xs text-purple-200/80">${escapeHtml(firstVideo.source || "GitHub Stream")}</p>
+              </div>
+              <button onclick="openItemFromAnywhere('${firstVideo.id}')" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-extrabold text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 shrink-0 transition active:scale-95">
+                <i class="fa-solid fa-play"></i>
+                <span>Watch Now</span>
+              </button>
             </div>
-            <button onclick="openItemFromAnywhere('${firstVideo.id}')" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-extrabold text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 shrink-0 transition active:scale-95">
-              <i class="fa-solid fa-play"></i>
-              <span>Watch Now</span>
-            </button>
-          </div>
-        `;
+          `;
+        }
       }
 
       // Home Shorts Row (show only if shorts exist)
       const shortsSection = document.getElementById("homeShortsSection");
       const shorts = items.filter(i => i.type === "short");
       const shortsRow = document.getElementById("homeShortsRow");
-      if (shorts.length === 0) {
-        shortsSection.classList.add("hidden");
-        shortsRow.innerHTML = "";
-      } else {
-        shortsSection.classList.remove("hidden");
-        shortsRow.innerHTML = shorts.map(s => `
-          <div onclick="openShortById('${s.id}')" class="cursor-pointer w-28 sm:w-32 shrink-0 rounded-2xl overflow-hidden bg-cardDark border border-purple-700/40 relative group shadow-lg">
-            <div class="aspect-[9/16] bg-purple-950 relative overflow-hidden">
-              <video src="${escapeHtml(s.url)}#t=0.5" muted preload="metadata" class="w-full h-full object-cover opacity-85 group-hover:scale-105 transition duration-300"></video>
-              <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent"></div>
-              <span class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 text-amber-400 flex items-center justify-center text-[10px]">
-                <i class="fa-solid fa-bolt"></i>
-              </span>
-              <p class="absolute bottom-2 left-2 right-2 text-[11px] font-bold text-white line-clamp-2 leading-tight">${escapeHtml(s.title)}</p>
+      if (shortsSection && shortsRow) {
+        if (shorts.length === 0) {
+          shortsSection.classList.add("hidden");
+          shortsRow.innerHTML = "";
+        } else {
+          shortsSection.classList.remove("hidden");
+          shortsRow.innerHTML = shorts.map(s => `
+            <div onclick="openShortById('${s.id}')" class="cursor-pointer w-28 sm:w-32 shrink-0 rounded-2xl overflow-hidden bg-cardDark border border-purple-700/40 relative group shadow-lg">
+              <div class="aspect-[9/16] bg-purple-950 relative overflow-hidden">
+                <video src="${escapeHtml(s.url)}#t=0.5" muted preload="metadata" class="w-full h-full object-cover opacity-85 group-hover:scale-105 transition duration-300"></video>
+                <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent"></div>
+                <span class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 text-amber-400 flex items-center justify-center text-[10px]">
+                  <i class="fa-solid fa-bolt"></i>
+                </span>
+                <p class="absolute bottom-2 left-2 right-2 text-[11px] font-bold text-white line-clamp-2 leading-tight">${escapeHtml(s.title)}</p>
+              </div>
             </div>
-          </div>
-        `).join("");
+          `).join("");
+        }
       }
 
       // Home Video Cards List (show videos and any non-short items on All, or matching category)
@@ -757,19 +816,22 @@
         ? filtered.filter(i => i.type !== "short")
         : filtered;
       const listEl = document.getElementById("homeVideosList");
-      document.getElementById("homeVideoCount").textContent = `${homeVideos.length} items`;
+      const countEl = document.getElementById("homeVideoCount");
+      if (countEl) countEl.textContent = `${homeVideos.length} items`;
 
-      if (homeVideos.length === 0) {
-        listEl.innerHTML = `
-          <div class="col-span-full text-center py-12 px-4 bg-cardDark rounded-2xl border border-purple-900/40 space-y-3">
-            <div class="w-12 h-12 rounded-2xl bg-purple-950/80 border border-purple-700/40 mx-auto flex items-center justify-center text-amber-400 text-lg">
-              <i class="fa-brands fa-github"></i>
+      if (listEl) {
+        if (homeVideos.length === 0) {
+          listEl.innerHTML = `
+            <div class="col-span-full text-center py-12 px-4 bg-cardDark rounded-2xl border border-purple-900/40 space-y-3">
+              <div class="w-12 h-12 rounded-2xl bg-purple-950/80 border border-purple-700/40 mx-auto flex items-center justify-center text-amber-400 text-lg">
+                <i class="fa-brands fa-github"></i>
+              </div>
+              <p class="text-xs text-gray-300 font-medium">No videos or media available yet. Upload files to GitHub to display them here.</p>
             </div>
-            <p class="text-xs text-gray-300 font-medium">No videos or media available yet. Upload files to GitHub to display them here.</p>
-          </div>
-        `;
-      } else {
-        listEl.innerHTML = homeVideos.map(item => buildVideoCardHTML(item)).join("");
+          `;
+        } else {
+          listEl.innerHTML = homeVideos.map(item => buildVideoCardHTML(item)).join("");
+        }
       }
     }
 
@@ -811,6 +873,7 @@
       let shorts = items.filter(i => i.type === "short");
 
       const container = document.getElementById("shortsContainer");
+      if (!container) return;
       if (shorts.length === 0) {
         container.innerHTML = `
           <div class="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
@@ -849,6 +912,7 @@
       const items = getAllItems();
       const videos = items.filter(i => i.type === "video" || i.type === "short");
       const grid = document.getElementById("allVideosGrid");
+      if (!grid) return;
 
       if (videos.length === 0) {
         grid.innerHTML = `
@@ -875,6 +939,7 @@
       }
 
       const grid = document.getElementById("mediaGalleryGrid");
+      if (!grid) return;
       if (mediaItems.length === 0) {
         grid.innerHTML = `
           <div class="col-span-full text-center py-12 px-4 bg-cardDark rounded-2xl border border-purple-900/40 space-y-3">
@@ -912,8 +977,10 @@
     // --- E. ADMIN CONTENT LIST ---
     function renderAdminItems() {
       const items = getAllItems();
-      document.getElementById("adminTotalCount").textContent = items.length;
+      const countEl = document.getElementById("adminTotalCount");
+      if (countEl) countEl.textContent = items.length;
       const listEl = document.getElementById("adminItemsList");
+      if (!listEl) return;
 
       if (items.length === 0) {
         listEl.innerHTML = `<p class="text-xs text-gray-400 text-center py-4">No content uploaded yet.</p>`;

@@ -1,0 +1,1311 @@
+<!-- ... existing code ... -->
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MEGA XX - Video & Media Streaming App</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+<!-- ... existing code ... -->
+  <!-- Top Header -->
+  <header class="sticky top-0 z-40 glass-bar px-4 py-3 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5 shrink-0">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-600 via-fuchsia-600 to-amber-500 flex items-center justify-center shadow-lg shadow-purple-700/40 font-black text-white text-sm tracking-tighter">
+        XX
+      </div>
+      <div>
+        <h1 class="text-base font-extrabold tracking-tight leading-none text-white">MEGA <span class="text-amber-400">XX</span></h1>
+        <p id="repoStatusBadge" class="text-[10px] text-purple-300 mt-0.5 flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-gray-500 inline-block"></span>
+          <span>No content yet</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="flex-1 max-w-xs mx-1">
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-purple-300/70"></i>
+        <input id="globalSearchInput" type="text" placeholder="Search videos, shorts or media..."
+          class="w-full bg-purple-950/60 border border-purple-700/40 rounded-full pl-8 pr-3 py-1.5 text-xs text-white placeholder-purple-300/50 focus:outline-none focus:border-amber-400 transition" />
+      </div>
+    </div>
+
+    <!-- Sync Button -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button onclick="manualSyncGitHub()" title="Sync from GitHub"
+        class="p-2 rounded-xl bg-purple-900/50 hover:bg-purple-800/70 border border-purple-600/30 text-amber-400 transition active:scale-95">
+        <i id="syncIcon" class="fa-solid fa-rotate text-xs"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toastBox" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-2xl bg-purple-900/95 border border-amber-400/50 text-white text-xs font-medium shadow-2xl flex items-center gap-2 backdrop-blur-md max-w-[90vw]">
+    <i id="toastIcon" class="fa-solid fa-circle-info text-amber-400"></i>
+    <span id="toastMsg">Message</span>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="max-w-3xl mx-auto px-3 pt-3">
+
+    <!-- ================= 1. HOME VIEW ================= -->
+    <section id="view-home" class="view-section space-y-5">
+      <!-- Featured Banner -->
+      <div id="featuredBanner" class="relative rounded-3xl overflow-hidden bg-gradient-to-br from-purple-900 via-indigo-950 to-black border border-purple-600/30 shadow-2xl">
+        <div class="p-6 text-center space-y-2.5">
+          <div class="w-12 h-12 rounded-2xl bg-purple-800/50 border border-purple-500/30 mx-auto flex items-center justify-center text-amber-400 text-xl">
+            <i class="fa-solid fa-film"></i>
+          </div>
+          <h2 class="text-lg font-extrabold text-white">Welcome to MEGA <span class="text-amber-400">XX</span></h2>
+          <p class="text-xs text-purple-200/80 max-w-md mx-auto">No videos or media have been uploaded yet. All videos uploaded to the connected GitHub repository will appear here automatically.</p>
+        </div>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+        <button onclick="filterHomeCategory('all')" class="cat-pill active-pill px-4 py-1.5 rounded-full text-xs font-semibold bg-amber-400 text-black shrink-0 transition" data-cat="all">All</button>
+        <button onclick="filterHomeCategory('video')" class="cat-pill px-4 py-1.5 rounded-full text-xs font-semibold bg-purple-900/50 text-purple-200 border border-purple-700/30 shrink-0 transition" data-cat="video">Videos</button>
+        <button onclick="filterHomeCategory('short')" class="cat-pill px-4 py-1.5 rounded-full text-xs font-semibold bg-purple-900/50 text-purple-200 border border-purple-700/30 shrink-0 transition" data-cat="short">Shorts</button>
+        <button onclick="filterHomeCategory('media')" class="cat-pill px-4 py-1.5 rounded-full text-xs font-semibold bg-purple-900/50 text-purple-200 border border-purple-700/30 shrink-0 transition" data-cat="media">Media</button>
+      </div>
+
+      <!-- Recent Shorts Row -->
+      <div id="homeShortsSection" class="hidden">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-bolt text-amber-400"></i>
+            <span>Trending Shorts</span>
+          </h3>
+          <button onclick="switchTab('shorts')" class="text-xs text-amber-400 hover:underline font-medium">View All</button>
+        </div>
+        <div id="homeShortsRow" class="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Latest Videos Section -->
+      <div>
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-film text-purple-400"></i>
+            <span>Latest Videos</span>
+          </h3>
+          <span id="homeVideoCount" class="text-[11px] text-purple-300/70">0 items</span>
+        </div>
+        <div id="homeVideosList" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 2. SHORTS VIEW ================= -->
+    <section id="view-shorts" class="view-section hidden">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-fire text-amber-400"></i>
+          <span>Short Videos</span>
+        </h2>
+        <span class="text-[11px] text-purple-300 bg-purple-900/50 px-2.5 py-1 rounded-full border border-purple-700/40">
+          Swipe / Scroll
+        </span>
+      </div>
+      <div id="shortsContainer" class="snap-y-container no-scrollbar rounded-3xl overflow-y-scroll border border-purple-800/40 bg-black shadow-2xl">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ================= 3. VIDEOS VIEW ================= -->
+    <section id="view-videos" class="view-section hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-circle-play text-amber-400"></i>
+            <span>GitHub Videos</span>
+          </h2>
+          <p class="text-[11px] text-purple-300/80">All videos uploaded to your GitHub repository appear here</p>
+        </div>
+        <button onclick="manualSyncGitHub()" class="px-3 py-1.5 rounded-xl bg-purple-800/60 hover:bg-purple-700 text-xs font-semibold text-amber-300 border border-purple-600/40 flex items-center gap-1.5 transition">
+          <i class="fa-brands fa-github"></i>
+          <span>Refresh</span>
+        </button>
+      </div>
+
+      <!-- Active Video Player Box -->
+      <div id="mainVideoPlayerCard" class="hidden rounded-3xl overflow-hidden bg-cardDark border border-purple-600/40 shadow-2xl">
+        <div class="relative bg-black aspect-video w-full">
+          <video id="activeVideoPlayer" controls playsinline class="w-full h-full object-contain"></video>
+        </div>
+        <div class="p-4 flex items-start justify-between gap-3">
+          <div>
+            <span id="activeVideoBadge" class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-300 border border-amber-400/30 mb-1">GitHub Video</span>
+            <h3 id="activeVideoTitle" class="text-sm sm:text-base font-bold text-white">Video Title</h3>
+            <p id="activeVideoMeta" class="text-xs text-purple-300/70 mt-0.5">Uploaded via GitHub</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="copyCurrentVideoLink()" class="p-2.5 rounded-xl bg-purple-900/60 hover:bg-purple-800 text-purple-200 text-xs transition" title="Copy Link">
+              <i class="fa-solid fa-share-nodes"></i>
+            </button>
+            <button onclick="closeMainPlayer()" class="p-2.5 rounded-xl bg-red-950/60 hover:bg-red-900/70 text-red-300 text-xs transition" title="Close Player">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full Videos Grid -->
+      <div id="allVideosGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ================= 4. MEDIA VIEW ================= -->
+    <section id="view-media" class="view-section hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-photo-film text-purple-400"></i>
+            <span>Media Gallery</span>
+          </h2>
+          <p class="text-[11px] text-purple-300/80">Images, audio & GitHub repository files</p>
+        </div>
+        <div class="flex gap-1.5">
+          <button onclick="filterMediaType('all')" class="media-filter-btn px-3 py-1 rounded-xl text-xs font-semibold bg-amber-400 text-black" data-mtype="all">All</button>
+          <button onclick="filterMediaType('image')" class="media-filter-btn px-3 py-1 rounded-xl text-xs font-semibold bg-purple-900/60 text-purple-200" data-mtype="image">Photos</button>
+          <button onclick="filterMediaType('audio')" class="media-filter-btn px-3 py-1 rounded-xl text-xs font-semibold bg-purple-900/60 text-purple-200" data-mtype="audio">Audio</button>
+        </div>
+      </div>
+
+      <div id="mediaGalleryGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ================= 5. SECRET ADMIN PANEL (?megaadmin) ================= -->
+    <section id="view-admin" class="view-section hidden space-y-5">
+      <!-- Admin Login Lock Screen -->
+      <div id="adminLockScreen" class="max-w-sm mx-auto mt-6 p-6 rounded-3xl bg-cardDark border border-purple-700/40 shadow-2xl text-center space-y-4">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-600 to-amber-500 mx-auto flex items-center justify-center text-white text-xl shadow-lg">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div>
+          <h2 class="text-lg font-extrabold text-white">MEGA XX Admin</h2>
+          <p class="text-xs text-purple-300/80 mt-1">Enter Admin PIN to manage GitHub videos (Default: <span class="text-amber-400 font-bold">1234</span>)</p>
+        </div>
+        <input id="adminPinInput" type="password" maxlength="10" placeholder="Enter PIN..."
+          class="w-full text-center tracking-widest text-lg font-bold bg-purple-950/70 border border-purple-600/50 rounded-2xl py-3 px-4 text-white focus:outline-none focus:border-amber-400" />
+        <button onclick="unlockAdminPanel()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-amber-500 hover:opacity-95 font-bold text-sm text-white shadow-lg transition active:scale-98">
+          Open Admin Panel
+        </button>
+      </div>
+
+      <!-- Unlocked Admin Dashboard -->
+      <div id="adminDashboard" class="hidden space-y-5">
+        <!-- Admin Header Bar -->
+        <div class="p-4 rounded-3xl bg-gradient-to-r from-purple-900/80 to-indigo-950/90 border border-purple-600/40 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-extrabold text-white flex items-center gap-2">
+              <i class="fa-solid fa-sliders text-amber-400"></i>
+              <span>MEGA XX Admin Control</span>
+            </h2>
+            <p class="text-[11px] text-purple-200/80">Connect your GitHub repository & upload videos directly</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="exportStandaloneHTML()" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs flex items-center gap-1.5 shadow transition">
+              <i class="fa-solid fa-code"></i>
+              <span>Copy Public HTML</span>
+            </button>
+            <button onclick="lockAdminPanel()" class="p-2 rounded-xl bg-red-950/70 text-red-300 hover:bg-red-900 text-xs transition" title="Lock Admin">
+              <i class="fa-solid fa-lock"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 1: GitHub Repository Connection -->
+        <div class="p-4 rounded-3xl bg-cardDark border border-purple-700/40 space-y-3.5">
+          <h3 class="text-sm font-bold text-amber-400 flex items-center gap-2">
+            <i class="fa-brands fa-github text-base"></i>
+            <span>1. GitHub Repository Settings (Auto Video Sync)</span>
+          </h3>
+          <p class="text-xs text-purple-200/80 leading-relaxed">
+            Enter your public GitHub username and repository name. Any <code class="text-amber-300">.mp4</code>, <code class="text-amber-300">.webm</code> or media file uploaded there will appear in the app automatically.
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-purple-300 mb-1">GitHub Username *</label>
+              <input id="cfgGithubUser" type="text" placeholder="e.g. username"
+                class="w-full bg-purple-950/60 border border-purple-700/50 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-purple-300 mb-1">Repository Name *</label>
+              <input id="cfgGithubRepo" type="text" placeholder="e.g. my-videos"
+                class="w-full bg-purple-950/60 border border-purple-700/50 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-purple-300 mb-1">Branch Name</label>
+              <input id="cfgGithubBranch" type="text" value="main" placeholder="main"
+                class="w-full bg-purple-950/60 border border-purple-700/50 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-purple-300 mb-1">Folder Path (Optional)</label>
+              <input id="cfgGithubFolder" type="text" placeholder="e.g. videos (leave empty for root)"
+                class="w-full bg-purple-950/60 border border-purple-700/50 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
+            </div>
+          </div>
+
+          <!-- Optional GitHub Token for Direct Upload from Phone -->
+          <div class="pt-1">
+            <label class="block text-[11px] font-semibold text-purple-300 mb-1">GitHub Personal Access Token (Only needed to upload directly from this app)</label>
+            <input id="cfgGithubToken" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx (Optional)"
+              class="w-full bg-purple-950/60 border border-purple-700/50 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="saveGitHubConfig()" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-floppy-disk"></i>
+              <span>Save & Sync GitHub</span>
+            </button>
+            <button onclick="changeAdminPin()" class="px-3.5 py-2.5 rounded-xl bg-purple-950 hover:bg-purple-900 text-purple-200 border border-purple-700/40 font-semibold text-xs transition">
+              <i class="fa-solid fa-key mr-1"></i> Change PIN
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 2: Direct Upload to GitHub from Phone/Browser -->
+        <div class="p-4 rounded-3xl bg-cardDark border border-purple-700/40 space-y-3.5">
+          <h3 class="text-sm font-bold text-amber-400 flex items-center gap-2">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <span>2. Direct Upload to GitHub (From Phone/PC)</span>
+          </h3>
+          <p class="text-xs text-purple-200/80">
+            Select a video, short, or image from your device to upload directly into your GitHub repository.
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-purple-300 mb-1">Content Title</label>
+              <input id="uploadTitle" type="text" placeholder="e.g. New Video 2026"
+                class="w-full bg-purple-950/60 border border-purple-700/50 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-purple-300 mb-1">Category</label>
+              <select id="uploadCategory" class="w-full bg-purple-950/80 border border-purple-700/50 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400">
+                <option value="video">Regular Video (Videos Tab)</option>
+                <option value="short">Short Video (Shorts Tab)</option>
+                <option value="media">Media / Photo / Audio (Media Tab)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="border-2 border-dashed border-purple-600/50 rounded-2xl p-4 text-center bg-purple-950/30">
+            <input id="fileUploadInput" type="file" accept="video/*,image/*,audio/*" class="hidden" onchange="handleFileSelect(event)" />
+            <label for="fileUploadInput" class="cursor-pointer flex flex-col items-center gap-1.5">
+              <i class="fa-solid fa-file-video text-2xl text-amber-400"></i>
+              <span id="selectedFileName" class="text-xs font-semibold text-white">Tap here to choose a file</span>
+              <span class="text-[10px] text-purple-300/70">MP4, WebM, JPG, PNG, MP3 (Recommended under 25MB)</span>
+            </label>
+          </div>
+
+          <button id="btnDirectUpload" onclick="uploadFileToGitHub()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-purple-600 hover:opacity-95 text-white font-bold text-xs shadow-lg flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-upload"></i>
+            <span>Upload to GitHub Repository</span>
+          </button>
+        </div>
+
+        <!-- Step 3: Add External Video Link Manually -->
+        <div class="p-4 rounded-3xl bg-cardDark border border-purple-700/40 space-y-3">
+          <h3 class="text-sm font-bold text-purple-300 flex items-center gap-2">
+            <i class="fa-solid fa-link text-amber-400"></i>
+            <span>3. Add Direct Video / GitHub Raw URL</span>
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input id="manualTitle" type="text" placeholder="Title" class="bg-purple-950/60 border border-purple-700/50 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
+            <input id="manualUrl" type="url" placeholder="https://raw.githubusercontent.com/.../video.mp4" class="bg-purple-950/60 border border-purple-700/50 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
+            <select id="manualType" class="bg-purple-950/80 border border-purple-700/50 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+              <option value="video">Video</option>
+              <option value="short">Short Video</option>
+              <option value="media">Media</option>
+            </select>
+          </div>
+          <button onclick="addManualVideoItem()" class="px-4 py-2 rounded-xl bg-purple-800 hover:bg-purple-700 text-xs font-bold text-white transition">
+            <i class="fa-solid fa-plus mr-1"></i> Add to List
+          </button>
+        </div>
+
+        <!-- Manage Uploaded Items List -->
+        <div class="p-4 rounded-3xl bg-cardDark border border-purple-700/40 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">Manage Content (<span id="adminTotalCount">0</span>)</h3>
+            <button onclick="clearManualItems()" class="text-[11px] text-red-400 hover:underline">Clear Custom Links</button>
+          </div>
+          <div id="adminItemsList" class="space-y-2 max-h-72 overflow-y-auto pr-1">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation Bar (4 Public Tabs Only) -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 glass-bar px-2 py-2 flex items-center justify-around">
+    <button onclick="switchTab('home')" class="nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-amber-400 transition" data-tab="home">
+      <i class="fa-solid fa-house text-lg"></i>
+      <span class="text-[11px] font-semibold mt-0.5">Home</span>
+    </button>
+    <button onclick="switchTab('shorts')" class="nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-gray-400 hover:text-purple-300 transition" data-tab="shorts">
+      <i class="fa-solid fa-bolt text-lg"></i>
+      <span class="text-[11px] font-semibold mt-0.5">Shorts</span>
+    </button>
+    <button onclick="switchTab('videos')" class="nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-gray-400 hover:text-purple-300 transition" data-tab="videos">
+      <i class="fa-solid fa-circle-play text-lg"></i>
+      <span class="text-[11px] font-semibold mt-0.5">Videos</span>
+    </button>
+    <button onclick="switchTab('media')" class="nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-gray-400 hover:text-purple-300 transition" data-tab="media">
+      <i class="fa-solid fa-photo-film text-lg"></i>
+      <span class="text-[11px] font-semibold mt-0.5">Media</span>
+    </button>
+  </nav>
+
+  <!-- Media Lightbox Modal -->
+  <div id="mediaModal" class="fixed inset-0 z-50 hidden bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="relative max-w-2xl w-full bg-cardDark border border-purple-600/40 rounded-3xl overflow-hidden shadow-2xl">
+      <button onclick="closeMediaModal()" class="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/70 text-white hover:bg-red-600 flex items-center justify-center transition">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <div id="mediaModalBody" class="bg-black flex items-center justify-center min-h-[250px] max-h-[75vh]"></div>
+      <div class="p-4 flex items-center justify-between">
+        <div>
+          <h4 id="mediaModalTitle" class="text-sm font-bold text-white">Media Title</h4>
+          <p id="mediaModalSub" class="text-xs text-purple-300/70">GitHub Media</p>
+        </div>
+        <a id="mediaDownloadBtn" href="#" target="_blank" download class="px-3.5 py-2 rounded-xl bg-amber-400 text-black font-bold text-xs flex items-center gap-1.5">
+          <i class="fa-solid fa-download"></i> Open / Download
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom PIN Modal -->
+  <div id="pinModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-cardDark border border-purple-600/50 rounded-3xl p-5 space-y-4 shadow-2xl">
+      <h3 class="text-sm font-bold text-white">Set New Admin PIN</h3>
+      <input id="newPinInput" type="password" maxlength="10" placeholder="Enter new PIN (min 4 digits)"
+        class="w-full bg-purple-950/70 border border-purple-600/50 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400" />
+      <div class="flex justify-end gap-2">
+        <button onclick="closePinModal()" class="px-3.5 py-2 rounded-xl bg-purple-950 text-purple-300 text-xs font-semibold">Cancel</button>
+        <button onclick="confirmNewPin()" class="px-4 py-2 rounded-xl bg-amber-400 text-black text-xs font-bold">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Embedded Public Configuration (Updated automatically when copying public HTML) -->
+  <script id="embedded-app-config" type="application/json">
+    {
+      "githubUser": "",
+      "githubRepo": "",
+      "githubBranch": "main",
+      "githubFolder": "",
+      "adminPin": "1234",
+      "customItems": []
+    }
+  </script>
+
+  <script>
+    // =========================================================================
+    // 1. STATE & CONFIGURATION
+    // =========================================================================
+    const STORAGE_KEY = "megaxx_gh_app_state_v2";
+
+    let state = {
+      currentTab: "home",
+      homeCategory: "all",
+      mediaFilter: "all",
+      searchQuery: "",
+      adminUnlocked: false,
+      activeVideo: null,
+      selectedUploadFile: null,
+      config: {
+        githubUser: "",
+        githubRepo: "",
+        githubBranch: "main",
+        githubFolder: "",
+        githubToken: "",
+        adminPin: "1234",
+        customItems: []
+      },
+      githubItems: [] // Dynamically fetched from GitHub repository
+    };
+
+    // =========================================================================
+    // 2. INITIALIZATION
+    // =========================================================================
+    function initApp() {
+      // Load embedded config first
+      try {
+        const embeddedRaw = document.getElementById("embedded-app-config").textContent.trim();
+        const embeddedCfg = JSON.parse(embeddedRaw);
+        state.config = { ...state.config, ...embeddedCfg };
+      } catch (e) {
+        console.warn("Embedded config parse skipped:", e);
+      }
+
+      // Load local admin overrides from localStorage
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state.config = { ...state.config, ...parsed };
+        }
+      } catch (e) {
+        console.warn("Local storage load skipped:", e);
+      }
+
+      // Populate admin inputs
+      document.getElementById("cfgGithubUser").value = state.config.githubUser || "";
+      document.getElementById("cfgGithubRepo").value = state.config.githubRepo || "";
+      document.getElementById("cfgGithubBranch").value = state.config.githubBranch || "main";
+      document.getElementById("cfgGithubFolder").value = state.config.githubFolder || "";
+      document.getElementById("cfgGithubToken").value = state.config.githubToken || "";
+
+      // Search listener
+      document.getElementById("globalSearchInput").addEventListener("input", (e) => {
+        state.searchQuery = e.target.value.trim().toLowerCase();
+        renderAllViews();
+      });
+
+      // Enter key on PIN input
+      document.getElementById("adminPinInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") unlockAdminPanel();
+      });
+
+      // Auto sync from GitHub if configured, otherwise show empty state
+      if (state.config.githubUser && state.config.githubRepo) {
+        syncFromGitHub(false);
+      } else {
+        updateRepoBadge("No content yet", "bg-gray-500");
+        renderAllViews();
+      }
+
+      // Check secret URL route (?megaadmin or #megaadmin)
+      checkSecretAdminRoute();
+    }
+
+    function checkSecretAdminRoute() {
+      const searchStr = window.location.search.toLowerCase();
+      const hashStr = window.location.hash.toLowerCase();
+      if (searchStr.includes("megaadmin") || hashStr.includes("megaadmin")) {
+        switchTab("admin");
+      }
+    }
+
+    window.addEventListener("hashchange", checkSecretAdminRoute);
+
+    function getAllItems() {
+      const combined = [
+        ...state.githubItems,
+        ...(state.config.customItems || [])
+      ];
+      if (!state.searchQuery) return combined;
+      return combined.filter(item =>
+        (item.title && item.title.toLowerCase().includes(state.searchQuery)) ||
+        (item.source && item.source.toLowerCase().includes(state.searchQuery))
+      );
+    }
+
+    // =========================================================================
+    // 3. GITHUB API SYNC (FETCH VIDEOS, SHORTS & MEDIA AUTOMATICALLY)
+    // =========================================================================
+    async function syncFromGitHub(showToastMsg = true) {
+      const user = (state.config.githubUser || "").trim();
+      const repo = (state.config.githubRepo || "").trim();
+      const branch = (state.config.githubBranch || "main").trim() || "main";
+      const folder = (state.config.githubFolder || "").trim().replace(/^\/+|\/+$/g, "");
+
+      if (!user || !repo) {
+        if (showToastMsg) showToast("Set your GitHub Username & Repository in Admin first", "warning");
+        renderAllViews();
+        return;
+      }
+
+      const syncIcon = document.getElementById("syncIcon");
+      syncIcon.classList.add("fa-spin");
+      updateRepoBadge("Syncing GitHub...", "bg-amber-400");
+
+      try {
+        const apiPath = folder
+          ? `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/contents/${encodeURIComponent(folder)}?ref=${encodeURIComponent(branch)}`
+          : `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/contents?ref=${encodeURIComponent(branch)}`;
+
+        const headers = { "Accept": "application/vnd.github.v3+json" };
+        if (state.config.githubToken) {
+          headers["Authorization"] = `token ${state.config.githubToken}`;
+        }
+
+        const response = await fetch(apiPath, { headers });
+        if (!response.ok) {
+          throw new Error(`GitHub API Error (${response.status})`);
+        }
+
+        const files = await response.json();
+        if (!Array.isArray(files)) {
+          throw new Error("Invalid repository folder path");
+        }
+
+        const videoExts = [".mp4", ".webm", ".ogg", ".mov", ".mkv"];
+        const imageExts = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
+        const audioExts = [".mp3", ".wav", ".aac", ".m4a"];
+
+        const parsedItems = [];
+
+        files.forEach(file => {
+          if (file.type !== "file") return;
+          const lowerName = file.name.toLowerCase();
+          const rawUrl = file.download_url || `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${file.path}`;
+          const cleanTitle = file.name
+            .replace(/\.[^/.]+$/, "")
+            .replace(/[-_]+/g, " ")
+            .replace(/\b\w/g, c => c.toUpperCase());
+
+          const isVideo = videoExts.some(ext => lowerName.endsWith(ext));
+          const isImage = imageExts.some(ext => lowerName.endsWith(ext));
+          const isAudio = audioExts.some(ext => lowerName.endsWith(ext));
+
+          if (isVideo) {
+            const isShort = lowerName.includes("short") || lowerName.includes("reel") || lowerName.includes("vertical");
+            parsedItems.push({
+              id: "gh_" + file.sha,
+              title: cleanTitle,
+              type: isShort ? "short" : "video",
+              mediaSubtype: "video",
+              url: rawUrl,
+              thumb: "",
+              source: `GitHub • ${user}/${repo}`,
+              size: formatBytes(file.size)
+            });
+          } else if (isImage || isAudio) {
+            parsedItems.push({
+              id: "gh_" + file.sha,
+              title: cleanTitle,
+              type: "media",
+              mediaSubtype: isImage ? "image" : "audio",
+              url: rawUrl,
+              thumb: isImage ? rawUrl : "",
+              source: `GitHub • ${user}/${repo}`,
+              size: formatBytes(file.size)
+            });
+          }
+        });
+
+        state.githubItems = parsedItems;
+        updateRepoBadge(`Synced (${user}/${repo})`, "bg-emerald-400");
+        if (showToastMsg) {
+          showToast(`Loaded ${parsedItems.length} files from GitHub!`, "success");
+        }
+      } catch (err) {
+        console.error(err);
+        updateRepoBadge("Sync failed", "bg-red-400");
+        if (showToastMsg) {
+          showToast("Could not load GitHub repository: " + err.message, "error");
+        }
+      } finally {
+        syncIcon.classList.remove("fa-spin");
+        renderAllViews();
+      }
+    }
+
+    function manualSyncGitHub() {
+      if (!state.config.githubUser || !state.config.githubRepo) {
+        showToast("No GitHub repository connected yet", "info");
+        return;
+      }
+      syncFromGitHub(true);
+    }
+
+    function updateRepoBadge(text, dotColorClass) {
+      const badge = document.getElementById("repoStatusBadge");
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotColorClass} inline-block"></span><span>${text}</span>`;
+    }
+
+    // =========================================================================
+    // 4. RENDERING VIEWS (HOME, SHORTS, VIDEOS, MEDIA, ADMIN)
+    // =========================================================================
+    function renderAllViews() {
+      renderHomeView();
+      renderShortsView();
+      renderVideosView();
+      renderMediaView();
+      renderAdminItems();
+    }
+
+    // --- A. HOME VIEW ---
+    function renderHomeView() {
+      const items = getAllItems();
+      const filtered = state.homeCategory === "all"
+        ? items
+        : items.filter(i => i.type === state.homeCategory);
+
+      // Update Featured Banner dynamically
+      const banner = document.getElementById("featuredBanner");
+      const firstVideo = items.find(i => i.type === "video") || items[0];
+      if (!firstVideo) {
+        banner.innerHTML = `
+          <div class="p-6 text-center space-y-2.5">
+            <div class="w-12 h-12 rounded-2xl bg-purple-800/50 border border-purple-500/30 mx-auto flex items-center justify-center text-amber-400 text-xl">
+              <i class="fa-solid fa-film"></i>
+            </div>
+            <h2 class="text-lg font-extrabold text-white">Welcome to MEGA <span class="text-amber-400">XX</span></h2>
+            <p class="text-xs text-purple-200/80 max-w-md mx-auto">No videos or media have been uploaded yet. All videos uploaded to the connected GitHub repository will appear here automatically.</p>
+          </div>
+        `;
+      } else {
+        banner.innerHTML = `
+          <div class="p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="space-y-1.5">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[10px] font-bold uppercase tracking-wider">
+                <i class="fa-brands fa-github"></i> Latest Upload
+              </span>
+              <h2 class="text-lg sm:text-xl font-extrabold text-white leading-snug">${escapeHtml(firstVideo.title)}</h2>
+              <p class="text-xs text-purple-200/80">${escapeHtml(firstVideo.source || "GitHub Stream")}</p>
+            </div>
+            <button onclick="openItemFromAnywhere('${firstVideo.id}')" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-extrabold text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 shrink-0 transition active:scale-95">
+              <i class="fa-solid fa-play"></i>
+              <span>Watch Now</span>
+            </button>
+          </div>
+        `;
+      }
+
+      // Home Shorts Row (show only if shorts exist)
+      const shortsSection = document.getElementById("homeShortsSection");
+      const shorts = items.filter(i => i.type === "short");
+      const shortsRow = document.getElementById("homeShortsRow");
+      if (shorts.length === 0) {
+        shortsSection.classList.add("hidden");
+        shortsRow.innerHTML = "";
+      } else {
+        shortsSection.classList.remove("hidden");
+        shortsRow.innerHTML = shorts.map(s => `
+          <div onclick="openShortById('${s.id}')" class="cursor-pointer w-28 sm:w-32 shrink-0 rounded-2xl overflow-hidden bg-cardDark border border-purple-700/40 relative group shadow-lg">
+            <div class="aspect-[9/16] bg-purple-950 relative overflow-hidden">
+              <video src="${escapeHtml(s.url)}#t=0.5" muted preload="metadata" class="w-full h-full object-cover opacity-85 group-hover:scale-105 transition duration-300"></video>
+              <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent"></div>
+              <span class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 text-amber-400 flex items-center justify-center text-[10px]">
+                <i class="fa-solid fa-bolt"></i>
+              </span>
+              <p class="absolute bottom-2 left-2 right-2 text-[11px] font-bold text-white line-clamp-2 leading-tight">${escapeHtml(s.title)}</p>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      // Home Video Cards List
+      const homeVideos = filtered.filter(i => i.type === "video" || state.homeCategory !== "all");
+      const listEl = document.getElementById("homeVideosList");
+      document.getElementById("homeVideoCount").textContent = `${homeVideos.length} items`;
+
+      if (homeVideos.length === 0) {
+        listEl.innerHTML = `
+          <div class="col-span-full text-center py-12 px-4 bg-cardDark rounded-2xl border border-purple-900/40 space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-purple-950/80 border border-purple-700/40 mx-auto flex items-center justify-center text-amber-400 text-lg">
+              <i class="fa-brands fa-github"></i>
+            </div>
+            <p class="text-xs text-gray-300 font-medium">No videos or media available yet. Upload files to GitHub to display them here.</p>
+          </div>
+        `;
+      } else {
+        listEl.innerHTML = homeVideos.map(item => buildVideoCardHTML(item)).join("");
+      }
+    }
+
+    function buildVideoCardHTML(item) {
+      const isMediaImg = item.type === "media" && item.mediaSubtype === "image";
+      return `
+        <div onclick="openItemFromAnywhere('${item.id}')" class="cursor-pointer group rounded-2xl overflow-hidden bg-cardDark border border-purple-800/40 hover:border-amber-400/50 transition shadow-lg flex flex-col">
+          <div class="relative aspect-video bg-black overflow-hidden">
+            ${isMediaImg
+              ? `<img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />`
+              : `<video src="${escapeHtml(item.url)}#t=0.5" muted preload="metadata" class="w-full h-full object-cover opacity-90 group-hover:scale-105 transition duration-300"></video>`
+            }
+            <div class="absolute inset-0 bg-black/25 group-hover:bg-black/10 transition flex items-center justify-center">
+              <div class="w-11 h-11 rounded-full bg-amber-400/95 text-black flex items-center justify-center shadow-xl group-hover:scale-110 transition">
+                <i class="fa-solid ${isMediaImg ? 'fa-expand' : 'fa-play ml-0.5'} text-sm"></i>
+              </div>
+            </div>
+            <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 text-[10px] font-semibold text-amber-300 border border-purple-700/40">
+              ${item.type === "short" ? "SHORT" : (item.type === "media" ? "MEDIA" : "VIDEO")}
+            </span>
+          </div>
+          <div class="p-3 flex-1 flex flex-col justify-between">
+            <h4 class="text-xs sm:text-sm font-bold text-white line-clamp-2 group-hover:text-amber-300 transition">${escapeHtml(item.title)}</h4>
+            <div class="flex items-center justify-between mt-2 text-[11px] text-purple-300/70">
+              <span class="truncate"><i class="fa-brands fa-github mr-1"></i>${escapeHtml(item.source || "GitHub")}</span>
+              ${item.size ? `<span>${item.size}</span>` : ""}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- B. SHORTS VIEW ---
+    function renderShortsView() {
+      const items = getAllItems();
+      let shorts = items.filter(i => i.type === "short");
+
+      const container = document.getElementById("shortsContainer");
+      if (shorts.length === 0) {
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
+            <div class="w-14 h-14 rounded-2xl bg-purple-950 border border-purple-700/40 flex items-center justify-center text-amber-400 text-2xl">
+              <i class="fa-solid fa-bolt"></i>
+            </div>
+            <h3 class="text-sm font-bold text-white">No Short Videos Yet</h3>
+            <p class="text-xs text-purple-200/70 max-w-xs">Upload a video to GitHub with "short" in the filename (e.g. short_video1.mp4) to display it here.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = shorts.map((s, idx) => `
+        <div id="short-slide-${s.id}" class="snap-item relative w-full bg-black flex items-center justify-center overflow-hidden">
+          <video
+            src="${escapeHtml(s.url)}"
+            loop
+            playsinline
+            controls
+            preload="metadata"
+            class="w-full h-full object-contain bg-black"
+          ></video>
+          <div class="pointer-events-none absolute bottom-14 left-4 right-14 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-3 rounded-2xl">
+            <span class="inline-block px-2 py-0.5 rounded bg-amber-400 text-black text-[10px] font-extrabold mb-1">MEGA XX SHORT #${idx + 1}</span>
+            <h3 class="text-sm font-bold text-white drop-shadow">${escapeHtml(s.title)}</h3>
+            <p class="text-[11px] text-purple-200/80">${escapeHtml(s.source || "GitHub")}</p>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // --- C. VIDEOS VIEW ---
+    function renderVideosView() {
+      const items = getAllItems();
+      const videos = items.filter(i => i.type === "video" || i.type === "short");
+      const grid = document.getElementById("allVideosGrid");
+
+      if (videos.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full text-center py-12 px-4 bg-cardDark rounded-2xl border border-purple-900/40 space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-purple-950/80 border border-purple-700/40 mx-auto flex items-center justify-center text-amber-400 text-lg">
+              <i class="fa-solid fa-video-slash"></i>
+            </div>
+            <p class="text-xs text-gray-300 font-medium">No videos found in your GitHub repository yet.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = videos.map(v => buildVideoCardHTML(v)).join("");
+    }
+
+    // --- D. MEDIA VIEW ---
+    function renderMediaView() {
+      const items = getAllItems();
+      let mediaItems = items.filter(i => i.type === "media" || i.mediaSubtype === "image" || i.mediaSubtype === "audio");
+
+      if (state.mediaFilter !== "all") {
+        mediaItems = mediaItems.filter(m => m.mediaSubtype === state.mediaFilter);
+      }
+
+      const grid = document.getElementById("mediaGalleryGrid");
+      if (mediaItems.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full text-center py-12 px-4 bg-cardDark rounded-2xl border border-purple-900/40 space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-purple-950/80 border border-purple-700/40 mx-auto flex items-center justify-center text-purple-400 text-lg">
+              <i class="fa-solid fa-photo-film"></i>
+            </div>
+            <p class="text-xs text-gray-300 font-medium">No photos or audio media found yet.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = mediaItems.map(m => {
+        const isAudio = m.mediaSubtype === "audio";
+        return `
+          <div onclick="openMediaLightbox('${m.id}')" class="cursor-pointer group rounded-2xl overflow-hidden bg-cardDark border border-purple-800/40 hover:border-amber-400/50 transition shadow-md">
+            <div class="aspect-square bg-purple-950/70 relative flex items-center justify-center overflow-hidden">
+              ${isAudio
+                ? `<div class="flex flex-col items-center gap-2 text-amber-400">
+                     <i class="fa-solid fa-music text-3xl"></i>
+                     <span class="text-[10px] uppercase font-bold tracking-wider text-purple-200">Audio File</span>
+                   </div>`
+                : `<img src="${escapeHtml(m.url)}" alt="${escapeHtml(m.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />`
+              }
+            </div>
+            <div class="p-2.5">
+              <p class="text-xs font-bold text-white truncate">${escapeHtml(m.title)}</p>
+              <p class="text-[10px] text-purple-300/70 truncate mt-0.5">${escapeHtml(m.source || "GitHub Media")}</p>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // --- E. ADMIN CONTENT LIST ---
+    function renderAdminItems() {
+      const items = getAllItems();
+      document.getElementById("adminTotalCount").textContent = items.length;
+      const listEl = document.getElementById("adminItemsList");
+
+      if (items.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-gray-400 text-center py-4">No content uploaded yet.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map(item => {
+        const isCustom = item.id.startsWith("custom_");
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-purple-950/50 border border-purple-800/40">
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-bold text-white truncate">${escapeHtml(item.title)}</p>
+              <p class="text-[10px] text-purple-300/70 truncate">${item.type.toUpperCase()} • ${escapeHtml(item.source || "GitHub")}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="openItemFromAnywhere('${item.id}')" class="px-2.5 py-1 rounded-lg bg-purple-800/70 text-amber-300 text-[11px] font-semibold">
+                Play
+              </button>
+              ${isCustom ? `
+                <button onclick="deleteCustomItem('${item.id}')" class="p-1.5 rounded-lg bg-red-950/70 text-red-300 text-xs">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              ` : `
+                <span class="text-[10px] text-emerald-400 px-1.5"><i class="fa-brands fa-github"></i></span>
+              `}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // =========================================================================
+    // 5. NAVIGATION & PLAYER INTERACTIONS
+    // =========================================================================
+    function switchTab(tabName) {
+      state.currentTab = tabName;
+
+      // Hide all views
+      document.querySelectorAll(".view-section").forEach(sec => sec.classList.add("hidden"));
+      const activeView = document.getElementById(`view-${tabName}`);
+      if (activeView) activeView.classList.remove("hidden");
+
+      // Update bottom nav button styles
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.remove("text-gray-400");
+          btn.classList.add("text-amber-400");
+        } else {
+          btn.classList.remove("text-amber-400");
+          btn.classList.add("text-gray-400");
+        }
+      });
+
+      // Pause shorts if leaving shorts tab
+      if (tabName !== "shorts") {
+        document.querySelectorAll("#shortsContainer video").forEach(v => v.pause());
+      }
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function filterHomeCategory(cat) {
+      state.homeCategory = cat;
+      document.querySelectorAll(".cat-pill").forEach(btn => {
+        if (btn.dataset.cat === cat) {
+          btn.className = "cat-pill active-pill px-4 py-1.5 rounded-full text-xs font-semibold bg-amber-400 text-black shrink-0 transition";
+        } else {
+          btn.className = "cat-pill px-4 py-1.5 rounded-full text-xs font-semibold bg-purple-900/50 text-purple-200 border border-purple-700/30 shrink-0 transition";
+        }
+      });
+      renderHomeView();
+    }
+
+    function filterMediaType(mtype) {
+      state.mediaFilter = mtype;
+      document.querySelectorAll(".media-filter-btn").forEach(btn => {
+        if (btn.dataset.mtype === mtype) {
+          btn.className = "media-filter-btn px-3 py-1 rounded-xl text-xs font-semibold bg-amber-400 text-black";
+        } else {
+          btn.className = "media-filter-btn px-3 py-1 rounded-xl text-xs font-semibold bg-purple-900/60 text-purple-200";
+        }
+      });
+      renderMediaView();
+    }
+
+    function openItemFromAnywhere(id) {
+      const item = getAllItems().find(i => i.id === id);
+      if (!item) return;
+
+      if (item.type === "media") {
+        openMediaLightbox(id);
+        return;
+      }
+
+      if (item.type === "short") {
+        openShortById(id);
+        return;
+      }
+
+      // Open in Videos Tab Player
+      switchTab("videos");
+      state.activeVideo = item;
+      const card = document.getElementById("mainVideoPlayerCard");
+      const player = document.getElementById("activeVideoPlayer");
+      document.getElementById("activeVideoTitle").textContent = item.title;
+      document.getElementById("activeVideoMeta").textContent = item.source || "GitHub Video";
+      card.classList.remove("hidden");
+      player.src = item.url;
+      player.play().catch(() => {});
+    }
+
+    function openShortById(id) {
+      switchTab("shorts");
+      setTimeout(() => {
+        const slide = document.getElementById(`short-slide-${id}`);
+        if (slide) {
+          slide.scrollIntoView({ behavior: "smooth" });
+          const vid = slide.querySelector("video");
+          if (vid) vid.play().catch(() => {});
+        }
+      }, 100);
+    }
+
+    function closeMainPlayer() {
+      const player = document.getElementById("activeVideoPlayer");
+      player.pause();
+      player.src = "";
+      document.getElementById("mainVideoPlayerCard").classList.add("hidden");
+      state.activeVideo = null;
+    }
+
+    function copyCurrentVideoLink() {
+      if (!state.activeVideo) return;
+      copyTextToClipboard(state.activeVideo.url);
+      showToast("Video link copied!", "success");
+    }
+
+    function openMediaLightbox(id) {
+      const item = getAllItems().find(i => i.id === id);
+      if (!item) return;
+      const modal = document.getElementById("mediaModal");
+      const body = document.getElementById("mediaModalBody");
+      document.getElementById("mediaModalTitle").textContent = item.title;
+      document.getElementById("mediaModalSub").textContent = item.source || "GitHub Media";
+      document.getElementById("mediaDownloadBtn").href = item.url;
+
+      if (item.mediaSubtype === "audio") {
+        body.innerHTML = `
+          <div class="p-8 w-full flex flex-col items-center gap-4">
+            <div class="w-20 h-20 rounded-full bg-purple-900/60 border border-amber-400/40 flex items-center justify-center text-amber-400 text-3xl">
+              <i class="fa-solid fa-headphones"></i>
+            </div>
+            <audio src="${escapeHtml(item.url)}" controls autoplay class="w-full max-w-md"></audio>
+          </div>
+        `;
+      } else {
+        body.innerHTML = `<img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.title)}" class="max-h-[70vh] w-auto object-contain" />`;
+      }
+
+      modal.classList.remove("hidden");
+    }
+
+    function closeMediaModal() {
+      document.getElementById("mediaModalBody").innerHTML = "";
+      document.getElementById("mediaModal").classList.add("hidden");
+    }
+
+    // =========================================================================
+    // 6. SECRET ADMIN PANEL LOGIC (?megaadmin)
+    // =========================================================================
+    function unlockAdminPanel() {
+      const entered = document.getElementById("adminPinInput").value.trim();
+      const expected = state.config.adminPin || "1234";
+      if (entered === expected) {
+        state.adminUnlocked = true;
+        document.getElementById("adminLockScreen").classList.add("hidden");
+        document.getElementById("adminDashboard").classList.remove("hidden");
+        document.getElementById("adminPinInput").value = "";
+        showToast("Admin panel unlocked!", "success");
+      } else {
+        showToast("Incorrect PIN! Please try again.", "error");
+      }
+    }
+
+    function lockAdminPanel() {
+      state.adminUnlocked = false;
+      document.getElementById("adminDashboard").classList.add("hidden");
+      document.getElementById("adminLockScreen").classList.remove("hidden");
+      showToast("Admin panel locked", "info");
+    }
+
+    function changeAdminPin() {
+      document.getElementById("newPinInput").value = "";
+      document.getElementById("pinModal").classList.remove("hidden");
+    }
+
+    function closePinModal() {
+      document.getElementById("pinModal").classList.add("hidden");
+    }
+
+    function confirmNewPin() {
+      const val = document.getElementById("newPinInput").value.trim();
+      if (val.length < 4) {
+        showToast("PIN must be at least 4 characters", "warning");
+        return;
+      }
+      state.config.adminPin = val;
+      persistConfig();
+      closePinModal();
+      showToast("New admin PIN saved!", "success");
+    }
+
+    function saveGitHubConfig() {
+      state.config.githubUser = document.getElementById("cfgGithubUser").value.trim();
+      state.config.githubRepo = document.getElementById("cfgGithubRepo").value.trim();
+      state.config.githubBranch = document.getElementById("cfgGithubBranch").value.trim() || "main";
+      state.config.githubFolder = document.getElementById("cfgGithubFolder").value.trim();
+      state.config.githubToken = document.getElementById("cfgGithubToken").value.trim();
+
+      persistConfig();
+      syncFromGitHub(true);
+    }
+
+    function persistConfig() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.config));
+      } catch (e) {
+        console.warn("Could not save to localStorage:", e);
+      }
+    }
+
+    // --- Direct File Upload to GitHub API ---
+    function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      state.selectedUploadFile = file;
+      document.getElementById("selectedFileName").textContent = `${file.name} (${formatBytes(file.size)})`;
+      if (!document.getElementById("uploadTitle").value.trim()) {
+        document.getElementById("uploadTitle").value = file.name.replace(/\.[^/.]+$/, "");
+      }
+    }
+
+    async function uploadFileToGitHub() {
+      const user = (state.config.githubUser || "").trim();
+      const repo = (state.config.githubRepo || "").trim();
+      const branch = (state.config.githubBranch || "main").trim() || "main";
+      const folder = (state.config.githubFolder || "").trim().replace(/^\/+|\/+$/g, "");
+      const token = (state.config.githubToken || "").trim();
+      const file = state.selectedUploadFile;
+      const category = document.getElementById("uploadCategory").value;
+
+      if (!user || !repo) {
+        showToast("Please enter GitHub Username and Repository Name first", "warning");
+        return;
+      }
+      if (!token) {
+        showToast("Enter your GitHub Personal Access Token to upload directly", "warning");
+        return;
+      }
+      if (!file) {
+        showToast("Please select a video or media file first", "warning");
+        return;
+      }
+
+      const btn = document.getElementById("btnDirectUpload");
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Uploading to GitHub...</span>`;
+
+      try {
+        const base64Content = await fileToBase64(file);
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const prefix = category === "short" && !safeName.toLowerCase().includes("short") ? "short_" : "";
+        const finalFileName = `${Date.now()}_${prefix}${safeName}`;
+        const repoPath = folder ? `${folder}/${finalFileName}` : finalFileName;
+
+        const apiUrl = `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/contents/${repoPath}`;
+        const res = await fetch(apiUrl, {
+          method: "PUT",
+          headers: {
+            "Authorization": `token ${token}`,
+            "Accept": "application/vnd.github.v3+json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            message: `Upload ${finalFileName} via MEGA XX Admin`,
+            content: base64Content,
+            branch: branch
+          })
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.message || `Upload failed (${res.status})`);
+        }
+
+        showToast("Uploaded to GitHub successfully! Refreshing list...", "success");
+        state.selectedUploadFile = null;
+        document.getElementById("fileUploadInput").value = "";
+        document.getElementById("selectedFileName").textContent = "Tap here to choose a file";
+        document.getElementById("uploadTitle").value = "";
+
+        setTimeout(() => syncFromGitHub(true), 1200);
+      } catch (err) {
+        console.error(err);
+        showToast("Upload failed: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-upload"></i><span>Upload to GitHub Repository</span>`;
+      }
+    }
+
+    // --- Manual Custom Link Addition ---
+    function addManualVideoItem() {
+      const title = document.getElementById("manualTitle").value.trim();
+      const url = document.getElementById("manualUrl").value.trim();
+      const type = document.getElementById("manualType").value;
+
+      if (!title || !url) {
+        showToast("Please provide both a title and a valid URL", "warning");
+        return;
+      }
+
+      const isImg = /\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(url);
+      const isAud = /\.(mp3|wav|ogg|m4a)(\?.*)?$/i.test(url);
+
+      state.config.customItems = state.config.customItems || [];
+      state.config.customItems.unshift({
+        id: "custom_" + Date.now(),
+        title,
+        url,
+        type,
+        mediaSubtype: isImg ? "image" : (isAud ? "audio" : "video"),
+        source: "Direct Link"
+      });
+
+      persistConfig();
+      document.getElementById("manualTitle").value = "";
+      document.getElementById("manualUrl").value = "";
+      renderAllViews();
+      showToast("Added to list!", "success");
+    }
+
+    function deleteCustomItem(id) {
+      state.config.customItems = (state.config.customItems || []).filter(i => i.id !== id);
+      persistConfig();
+      renderAllViews();
+      showToast("Item removed", "info");
+    }
+
+    function clearManualItems() {
+      state.config.customItems = [];
+      persistConfig();
+      renderAllViews();
+      showToast("All custom links cleared", "info");
+    }
+
+    // --- Export Standalone Public HTML ---
+    function exportStandaloneHTML() {
+      const publicConfig = {
+        githubUser: state.config.githubUser,
+        githubRepo: state.config.githubRepo,
+        githubBranch: state.config.githubBranch || "main",
+        githubFolder: state.config.githubFolder || "",
+        adminPin: state.config.adminPin || "1234",
+        customItems: state.config.customItems || []
+      };
+
+      const docClone = document.documentElement.cloneNode(true);
+      const cfgScript = docClone.querySelector("#embedded-app-config");
+      if (cfgScript) {
+        cfgScript.textContent = "\n" + JSON.stringify(publicConfig, null, 2) + "\n  ";
+      }
+
+      const fullHtml = "<!DOCTYPE html>\n" + docClone.outerHTML;
+      copyTextToClipboard(fullHtml);
+      showToast("Public HTML copied! Paste this into your GitHub Pages index.html.", "success");
+    }
+
+    // =========================================================================
+    // 7. UTILITY FUNCTIONS
+    // =========================================================================
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = reader.result;
+          const base64 = result.split(",")[1];
+          resolve(base64);
+        };
+        reader.onerror = error => reject(error);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes === 0) return "";
+      const k = 1024;
+      const sizes = ["B", "KB", "MB", "GB"];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+      } catch (e) {
+        console.error("Copy failed:", e);
+      }
+      document.body.removeChild(textarea);
+    }
+
+    let toastTimer = null;
+    function showToast(message, type = "info") {
+      const box = document.getElementById("toastBox");
+      const msgEl = document.getElementById("toastMsg");
+      const iconEl = document.getElementById("toastIcon");
+
+      msgEl.textContent = message;
+      iconEl.className = "fa-solid " + (
+        type === "success" ? "fa-circle-check text-emerald-400" :
+        type === "error" ? "fa-circle-exclamation text-red-400" :
+        type === "warning" ? "fa-triangle-exclamation text-amber-400" :
+        "fa-circle-info text-amber-400"
+      );
+
+      box.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add("hidden");
+      }, 3500);
+    }
+
+    // Start app on load
+    window.addEventListener("DOMContentLoaded", initApp);
+  </script>
+</body>
+</html>

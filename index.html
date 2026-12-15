@@ -553,14 +553,29 @@
 
         // Use Git Trees API (recursive=1) so videos inside ANY subfolder are also found automatically
         const treeApiUrl = `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1&t=${Date.now()}`;
-        const response = await fetch(treeApiUrl, { headers });
+        let response = await fetch(treeApiUrl, { headers });
+        let files = [];
 
-        if (!response.ok) {
-          throw new Error(`Repo/Branch not found (${response.status}). Check username, repo & branch.`);
+        if (response.ok) {
+          const data = await response.json();
+          files = Array.isArray(data.tree) ? data.tree : [];
+        } else {
+          // Fallback to Contents API if Git Trees API is blocked or branch differs
+          const contentsPath = folder ? `contents/${encodeURIComponent(folder)}` : "contents";
+          const contentsUrl = `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${contentsPath}?ref=${encodeURIComponent(branch)}&t=${Date.now()}`;
+          const contentsRes = await fetch(contentsUrl, { headers });
+          if (!contentsRes.ok) {
+            throw new Error(`Repo/Branch not found (${contentsRes.status}). Check username, repo & branch.`);
+          }
+          const contentsData = await contentsRes.json();
+          files = (Array.isArray(contentsData) ? contentsData : []).map(entry => ({
+            type: entry.type === "file" ? "blob" : entry.type,
+            path: entry.path,
+            sha: entry.sha,
+            size: entry.size,
+            download_url: entry.download_url
+          }));
         }
-
-        const data = await response.json();
-        const files = Array.isArray(data.tree) ? data.tree : [];
 
         const videoExts = [".mp4", ".webm", ".ogg", ".mov", ".mkv", ".m4v", ".3gp"];
         const imageExts = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
@@ -568,14 +583,15 @@
 
         const parsedItems = [];
 
-        files.forEach(file => {
-          if (file.type !== "blob") return;
-          if (folder && !file.path.startsWith(folder + "/")) return;
+        files.forEach((file, index) => {
+          if (file.type !== "blob" || !file.path) return;
+          if (folder && !file.path.startsWith(folder + "/") && file.path !== folder) return;
 
           const fileName = file.path.split("/").pop();
           const lowerName = fileName.toLowerCase();
           const encodedPath = file.path.split("/").map(encodeURIComponent).join("/");
-          const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${encodedPath}`;
+          const rawUrl = file.download_url || `https://raw.githubusercontent.com/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${encodedPath}`;
+          const mediaUrl = `https://media.githubusercontent.com/media/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${encodedPath}`;
 
           const cleanTitle = fileName
             .replace(/\.[^/.]+$/, "")
@@ -589,22 +605,24 @@
           if (isVideo) {
             const isShort = lowerName.includes("short") || lowerName.includes("reel") || lowerName.includes("vertical");
             parsedItems.push({
-              id: "gh_" + file.sha,
+              id: "gh_" + (file.sha || index),
               title: cleanTitle,
               type: isShort ? "short" : "video",
               mediaSubtype: "video",
               url: rawUrl,
+              fallbackUrl: mediaUrl,
               thumb: "",
               source: `GitHub • ${user}/${repo}`,
               size: formatBytes(file.size)
             });
           } else if (isImage || isAudio) {
             parsedItems.push({
-              id: "gh_" + file.sha,
+              id: "gh_" + (file.sha || index),
               title: cleanTitle,
               type: "media",
               mediaSubtype: isImage ? "image" : "audio",
               url: rawUrl,
+              fallbackUrl: mediaUrl,
               thumb: isImage ? rawUrl : "",
               source: `GitHub • ${user}/${repo}`,
               size: formatBytes(file.size)
@@ -682,7 +700,7 @@
 
       // Update Featured Banner dynamically
       const banner = document.getElementById("featuredBanner");
-      const firstVideo = items.find(i => i.type === "video") || items[0];
+      const firstVideo = items.find(i => i.type === "video" || i.type === "short") || items[0];
       if (!firstVideo) {
         banner.innerHTML = `
           <div class="p-6 text-center space-y-2.5">
@@ -734,8 +752,10 @@
         `).join("");
       }
 
-      // Home Video Cards List
-      const homeVideos = filtered.filter(i => i.type === "video" || state.homeCategory !== "all");
+      // Home Video Cards List (show videos and any non-short items on All, or matching category)
+      const homeVideos = state.homeCategory === "all"
+        ? filtered.filter(i => i.type !== "short")
+        : filtered;
       const listEl = document.getElementById("homeVideosList");
       document.getElementById("homeVideoCount").textContent = `${homeVideos.length} items`;
 
@@ -755,12 +775,15 @@
 
     function buildVideoCardHTML(item) {
       const isMediaImg = item.type === "media" && item.mediaSubtype === "image";
+      const onErrAttr = item.fallbackUrl
+        ? `onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeHtml(item.fallbackUrl)}';}"`
+        : "";
       return `
         <div onclick="openItemFromAnywhere('${item.id}')" class="cursor-pointer group rounded-2xl overflow-hidden bg-cardDark border border-purple-800/40 hover:border-amber-400/50 transition shadow-lg flex flex-col">
           <div class="relative aspect-video bg-black overflow-hidden">
             ${isMediaImg
-              ? `<img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />`
-              : `<video src="${escapeHtml(item.url)}#t=0.5" muted preload="metadata" class="w-full h-full object-cover opacity-90 group-hover:scale-105 transition duration-300"></video>`
+              ? `<img src="${escapeHtml(item.url)}" ${onErrAttr} alt="${escapeHtml(item.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />`
+              : `<video src="${escapeHtml(item.url)}#t=0.5" ${onErrAttr} muted playsinline preload="metadata" class="w-full h-full object-cover opacity-90 group-hover:scale-105 transition duration-300"></video>`
             }
             <div class="absolute inset-0 bg-black/25 group-hover:bg-black/10 transition flex items-center justify-center">
               <div class="w-11 h-11 rounded-full bg-amber-400/95 text-black flex items-center justify-center shadow-xl group-hover:scale-110 transition">
@@ -805,6 +828,7 @@
         <div id="short-slide-${s.id}" class="snap-item relative w-full bg-black flex items-center justify-center overflow-hidden">
           <video
             src="${escapeHtml(s.url)}"
+            ${s.fallbackUrl ? `onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeHtml(s.fallbackUrl)}';}"` : ""}
             loop
             playsinline
             controls
@@ -997,6 +1021,12 @@
       document.getElementById("activeVideoTitle").textContent = item.title;
       document.getElementById("activeVideoMeta").textContent = item.source || "GitHub Video";
       card.classList.remove("hidden");
+      player.onerror = () => {
+        if (item.fallbackUrl && player.src !== item.fallbackUrl) {
+          player.src = item.fallbackUrl;
+          player.play().catch(() => {});
+        }
+      };
       player.src = item.url;
       player.play().catch(() => {});
     }

@@ -521,7 +521,7 @@
     async function syncFromGitHub(showToastMsg = true) {
       const user = (state.config.githubUser || "").trim();
       const repo = (state.config.githubRepo || "").trim();
-      const branch = (state.config.githubBranch || "main").trim() || "main";
+      let branch = (state.config.githubBranch || "").trim();
       const folder = (state.config.githubFolder || "").trim().replace(/^\/+|\/+$/g, "");
 
       if (!user || !repo) {
@@ -535,36 +535,49 @@
       updateRepoBadge("Syncing GitHub...", "bg-amber-400");
 
       try {
-        const apiPath = folder
-          ? `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/contents/${encodeURIComponent(folder)}?ref=${encodeURIComponent(branch)}`
-          : `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/contents?ref=${encodeURIComponent(branch)}`;
-
         const headers = { "Accept": "application/vnd.github.v3+json" };
         if (state.config.githubToken) {
           headers["Authorization"] = `token ${state.config.githubToken}`;
         }
 
-        const response = await fetch(apiPath, { headers });
+        // Auto-detect default branch if not specified or if default fails
+        if (!branch) {
+          const repoInfoRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}`, { headers });
+          if (repoInfoRes.ok) {
+            const repoInfo = await repoInfoRes.json();
+            branch = repoInfo.default_branch || "main";
+          } else {
+            branch = "main";
+          }
+        }
+
+        // Use Git Trees API (recursive=1) so videos inside ANY subfolder are also found automatically
+        const treeApiUrl = `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1&t=${Date.now()}`;
+        const response = await fetch(treeApiUrl, { headers });
+
         if (!response.ok) {
-          throw new Error(`GitHub API Error (${response.status})`);
+          throw new Error(`Repo/Branch not found (${response.status}). Check username, repo & branch.`);
         }
 
-        const files = await response.json();
-        if (!Array.isArray(files)) {
-          throw new Error("Invalid repository folder path");
-        }
+        const data = await response.json();
+        const files = Array.isArray(data.tree) ? data.tree : [];
 
-        const videoExts = [".mp4", ".webm", ".ogg", ".mov", ".mkv"];
+        const videoExts = [".mp4", ".webm", ".ogg", ".mov", ".mkv", ".m4v", ".3gp"];
         const imageExts = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
         const audioExts = [".mp3", ".wav", ".aac", ".m4a"];
 
         const parsedItems = [];
 
         files.forEach(file => {
-          if (file.type !== "file") return;
-          const lowerName = file.name.toLowerCase();
-          const rawUrl = file.download_url || `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${file.path}`;
-          const cleanTitle = file.name
+          if (file.type !== "blob") return;
+          if (folder && !file.path.startsWith(folder + "/")) return;
+
+          const fileName = file.path.split("/").pop();
+          const lowerName = fileName.toLowerCase();
+          const encodedPath = file.path.split("/").map(encodeURIComponent).join("/");
+          const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${encodedPath}`;
+
+          const cleanTitle = fileName
             .replace(/\.[^/.]+$/, "")
             .replace(/[-_]+/g, " ")
             .replace(/\b\w/g, c => c.toUpperCase());
@@ -600,15 +613,16 @@
         });
 
         state.githubItems = parsedItems;
-        updateRepoBadge(`Synced (${user}/${repo})`, "bg-emerald-400");
+        updateRepoBadge(`Synced (${parsedItems.length} files)`, "bg-emerald-400");
+        autoDetectVideoOrientations();
         if (showToastMsg) {
-          showToast(`Loaded ${parsedItems.length} files from GitHub!`, "success");
+          showToast(`Found ${parsedItems.length} media/video files from GitHub!`, "success");
         }
       } catch (err) {
         console.error(err);
         updateRepoBadge("Sync failed", "bg-red-400");
         if (showToastMsg) {
-          showToast("Could not load GitHub repository: " + err.message, "error");
+          showToast("GitHub Sync Error: " + err.message, "error");
         }
       } finally {
         syncIcon.classList.remove("fa-spin");
@@ -627,6 +641,25 @@
     function updateRepoBadge(text, dotColorClass) {
       const badge = document.getElementById("repoStatusBadge");
       badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotColorClass} inline-block"></span><span>${text}</span>`;
+    }
+
+    // Automatically detect portrait (9:16) vs landscape (16:9) videos without needing special filenames
+    function autoDetectVideoOrientations() {
+      state.githubItems.forEach(item => {
+        if (item.mediaSubtype !== "video") return;
+        const tempVid = document.createElement("video");
+        tempVid.preload = "metadata";
+        tempVid.muted = true;
+        tempVid.src = item.url;
+        tempVid.onloadedmetadata = () => {
+          const detectedType = tempVid.videoHeight > tempVid.videoWidth ? "short" : "video";
+          if (item.type !== detectedType) {
+            item.type = detectedType;
+            renderAllViews();
+          }
+          tempVid.src = "";
+        };
+      });
     }
 
     // =========================================================================
@@ -762,7 +795,7 @@
               <i class="fa-solid fa-bolt"></i>
             </div>
             <h3 class="text-sm font-bold text-white">No Short Videos Yet</h3>
-            <p class="text-xs text-purple-200/70 max-w-xs">Upload a video to GitHub with "short" in the filename (e.g. short_video1.mp4) to display it here.</p>
+            <p class="text-xs text-purple-200/70 max-w-xs">Upload any vertical/portrait video to GitHub and it will appear here automatically.</p>
           </div>
         `;
         return;

@@ -464,6 +464,22 @@
       setValIfExists("cfgGithubFolder", state.config.githubFolder || "");
       setValIfExists("cfgGithubToken", state.config.githubToken || "");
 
+      // Bind the upload action explicitly as well as the inline fallback.
+      // This makes the Admin upload button work reliably in mobile browsers.
+      const uploadButton = document.getElementById("btnDirectUpload");
+      if (uploadButton && !uploadButton.dataset.uploadBound) {
+        uploadButton.dataset.uploadBound = "1";
+        uploadButton.type = "button";
+        uploadButton.removeAttribute("onclick"); // avoid firing the same upload twice
+        uploadButton.addEventListener("click", (event) => {
+          event.preventDefault();
+          uploadFileToGitHub().catch((error) => {
+            console.error("Upload button error:", error);
+            showToast("Upload error: " + (error.message || "Unknown error"), "error");
+          });
+        });
+      }
+
       // Search listener safely
       const searchInput = document.getElementById("globalSearchInput");
       if (searchInput) {
@@ -1230,73 +1246,100 @@
     }
 
     async function uploadFileToGitHub() {
-      const user = (state.config.githubUser || "").trim();
-      const repo = (state.config.githubRepo || "").trim();
-      const branch = (state.config.githubBranch || "main").trim() || "main";
-      const folder = (state.config.githubFolder || "").trim().replace(/^\/+|\/+$/g, "");
-      const token = (state.config.githubToken || "").trim();
-      const file = state.selectedUploadFile;
-      const category = document.getElementById("uploadCategory").value;
+      const btn = document.getElementById("btnDirectUpload");
+      const user = (document.getElementById("cfgGithubUser")?.value || state.config.githubUser || "").trim();
+      const repo = (document.getElementById("cfgGithubRepo")?.value || state.config.githubRepo || "").trim();
+      const branch = (document.getElementById("cfgGithubBranch")?.value || state.config.githubBranch || "main").trim() || "main";
+      const folder = (document.getElementById("cfgGithubFolder")?.value || state.config.githubFolder || "").trim().replace(/^\/+|\/+$/g, "");
+      const token = (document.getElementById("cfgGithubToken")?.value || state.config.githubToken || "").trim();
+      const fileInput = document.getElementById("fileUploadInput");
+      const file = state.selectedUploadFile || fileInput?.files?.[0] || null;
+      const category = document.getElementById("uploadCategory")?.value || "video";
 
       if (!user || !repo) {
-        showToast("Please enter GitHub Username and Repository Name first", "warning");
-        return;
-      }
-      if (!token) {
-        showToast("Enter your GitHub Personal Access Token to upload directly", "warning");
+        showToast("Enter GitHub Username and Repository, then tap Save & Sync GitHub", "warning");
         return;
       }
       if (!file) {
-        showToast("Please select a video or media file first", "warning");
+        showToast("Choose a video or media file first", "warning");
+        fileInput?.click();
+        return;
+      }
+      if (!token) {
+        showToast("GitHub Token is missing. Enter it in GitHub Settings first.", "warning");
+        document.getElementById("cfgGithubToken")?.focus();
+        return;
+      }
+      // GitHub Contents API is not suitable for very large browser uploads.
+      if (file.size > 25 * 1024 * 1024) {
+        showToast("This file is over 25 MB. Choose a smaller file for this upload method.", "warning");
         return;
       }
 
-      const btn = document.getElementById("btnDirectUpload");
-      btn.disabled = true;
-      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Uploading to GitHub...</span>`;
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Uploading to GitHub...</span>`;
+      }
 
       try {
+        // Use the current form values for this upload; do not require a separate save first.
+        state.config.githubUser = user;
+        state.config.githubRepo = repo;
+        state.config.githubBranch = branch;
+        state.config.githubFolder = folder;
+        state.config.githubToken = token;
+
         const base64Content = await fileToBase64(file);
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
         const prefix = category === "short" && !safeName.toLowerCase().includes("short") ? "short_" : "";
         const finalFileName = `${Date.now()}_${prefix}${safeName}`;
-        const repoPath = folder ? `${folder}/${finalFileName}` : finalFileName;
-
+        const repoPath = (folder ? `${folder}/${finalFileName}` : finalFileName)
+          .split("/").map(encodeURIComponent).join("/");
         const apiUrl = `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/contents/${repoPath}`;
+
         const res = await fetch(apiUrl, {
           method: "PUT",
           headers: {
-            "Authorization": `token ${token}`,
-            "Accept": "application/vnd.github.v3+json",
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
             message: `Upload ${finalFileName} via MEGA XX Admin`,
             content: base64Content,
-            branch: branch
+            branch
           })
         });
 
+        const responseData = await res.json().catch(() => ({}));
         if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.message || `Upload failed (${res.status})`);
+          const detail = responseData.message || `GitHub returned HTTP ${res.status}`;
+          throw new Error(detail);
         }
 
-        showToast("Uploaded to GitHub successfully! Refreshing list...", "success");
+        showToast("Upload successful! Syncing the repository now...", "success");
         state.selectedUploadFile = null;
-        document.getElementById("fileUploadInput").value = "";
-        document.getElementById("selectedFileName").textContent = "Tap here to choose a file";
-        document.getElementById("uploadTitle").value = "";
-
-        setTimeout(() => syncFromGitHub(true), 1200);
+        if (fileInput) fileInput.value = "";
+        const nameLabel = document.getElementById("selectedFileName");
+        if (nameLabel) nameLabel.textContent = "Tap here to choose a file";
+        const titleInput = document.getElementById("uploadTitle");
+        if (titleInput) titleInput.value = "";
+        await new Promise(resolve => setTimeout(resolve, 900));
+        await syncFromGitHub(true);
       } catch (err) {
-        console.error(err);
-        showToast("Upload failed: " + err.message, "error");
+        console.error("GitHub upload failed:", err);
+        showToast("Upload failed: " + (err.message || "Check token, repository permission, and connection"), "error");
       } finally {
-        btn.disabled = false;
-        btn.innerHTML = `<i class="fa-solid fa-upload"></i><span>Upload to GitHub Repository</span>`;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i class="fa-solid fa-upload"></i><span>Upload to GitHub Repository</span>`;
+        }
       }
     }
+
+    // Keep the handler available to the button's inline fallback.
+    window.uploadFileToGitHub = uploadFileToGitHub;
 
     // --- Manual Custom Link Addition ---
     function addManualVideoItem() {

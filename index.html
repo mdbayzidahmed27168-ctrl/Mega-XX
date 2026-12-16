@@ -1707,13 +1707,10 @@
       const docClone = document.documentElement.cloneNode(true);
       const cfgScript = docClone.querySelector("#embedded-app-config");
       if (cfgScript) {
-        cfgScript.textContent = "
-" + JSON.stringify(publicConfig, null, 2) + "
-  ";
+        cfgScript.textContent = "\n" + JSON.stringify(publicConfig, null, 2) + "\n  ";
       }
 
-      const fullHtml = "<!DOCTYPE html>
-" + docClone.outerHTML;
+      const fullHtml = "<!DOCTYPE html>\n" + docClone.outerHTML;
       copyTextToClipboard(fullHtml);
       showToast("Public HTML copied! Paste into GitHub index.html.", "success");
     }

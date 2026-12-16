@@ -25,7 +25,7 @@
       color: #ffffff !important;
       backdrop-filter: blur(12px);
     }
-    .bg-cardDark, section > div, #featuredBanner, #mainVideoPlayerCard, #mediaModal > div, #pinModal > div {
+    .bg-cardDark, section > div, #featuredBanner, #mainVideoPlayerCard, #mediaModal > div, #pinModal > div, #downloadGateModal > div {
       background-color: #160c29 !important;
       color: #ffffff !important;
     }
@@ -200,6 +200,10 @@
             <p id="activeVideoMeta" class="text-xs text-purple-300/70 mt-0.5">Uploaded via GitHub</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
+            <button onclick="triggerDownloadForActiveVideo()" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs flex items-center gap-1.5 transition" title="Download Video">
+              <i class="fa-solid fa-download"></i>
+              <span>Download</span>
+            </button>
             <button onclick="copyCurrentVideoLink()" class="p-2.5 rounded-xl bg-purple-900/60 hover:bg-purple-800 text-purple-200 text-xs transition" title="Copy Link">
               <i class="fa-solid fa-share-nodes"></i>
             </button>
@@ -305,6 +309,13 @@
               <input id="cfgGithubFolder" type="text" placeholder="e.g. videos (leave empty for root)"
                 class="w-full bg-purple-950/60 border border-purple-700/50 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
             </div>
+          </div>
+
+          <div class="pt-1">
+            <label class="block text-[11px] font-semibold text-purple-300 mb-1">Download Gate Smartlink URL</label>
+            <input id="cfgDownloadSmartlink" type="url" placeholder="https://asiafilm.org/4/3ebf7ea525ab0370a9a260d0dc7c8ab5"
+              class="w-full bg-purple-950/60 border border-purple-700/50 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
+            <p class="text-[10px] text-purple-300/70 mt-1">ভিডিও ডাউনলোড করতে গেলে ইউজারকে আগে এই Smartlink-এ ক্লিক করতে হবে, তারপর ডাউনলোড চালু হবে।</p>
           </div>
 
           <div class="pt-1">
@@ -421,6 +432,41 @@
     </button>
   </nav>
 
+  <!-- Smartlink Download Gate Modal -->
+  <div id="downloadGateModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="relative max-w-md w-full bg-cardDark border border-amber-400/40 rounded-3xl p-5 space-y-4 shadow-2xl">
+      <button onclick="closeDownloadGateModal()" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-purple-950/80 text-purple-200 hover:bg-red-600 hover:text-white flex items-center justify-center transition">
+        <i class="fa-solid fa-xmark text-xs"></i>
+      </button>
+
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-purple-600 text-black flex items-center justify-center text-lg font-black shrink-0">
+          <i class="fa-solid fa-lock"></i>
+        </div>
+        <div class="min-w-0">
+          <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-400/20 text-amber-300">Download Verification</span>
+          <h3 id="gateVideoTitle" class="text-sm font-extrabold text-white truncate mt-0.5">Video Title</h3>
+        </div>
+      </div>
+
+      <p class="text-xs text-purple-200/85 leading-relaxed bg-purple-950/60 border border-purple-700/40 rounded-2xl p-3">
+        ভিডিও ডাউনলোড করতে আগে নিচের <span class="text-amber-300 font-bold">Smartlink</span> বাটনে ক্লিক করে লিংক ওপেন করুন। ক্লিক সম্পন্ন হলে <span class="text-emerald-300 font-bold">Download Video</span> আনলক হবে।
+      </p>
+
+      <div class="space-y-2.5 pt-1">
+        <button id="gateSmartlinkBtn" onclick="handleSmartlinkClickForDownload()" class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg transition">
+          <i class="fa-solid fa-arrow-up-right-from-square"></i>
+          <span>Step 1: Open Smartlink to Unlock</span>
+        </button>
+
+        <button id="gateStartDownloadBtn" onclick="executeUnlockedDownload()" disabled class="w-full py-3 px-4 rounded-2xl bg-purple-950/60 text-purple-300/50 border border-purple-800/40 font-bold text-xs flex items-center justify-center gap-2 cursor-not-allowed transition">
+          <i id="gateDownloadIcon" class="fa-solid fa-lock"></i>
+          <span id="gateDownloadBtnText">Step 2: Download Locked (Click Link First)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Media Lightbox Modal -->
   <div id="mediaModal" class="fixed inset-0 z-50 hidden bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
     <div class="relative max-w-2xl w-full bg-cardDark border border-purple-600/40 rounded-3xl overflow-hidden shadow-2xl">
@@ -460,6 +506,7 @@
       "githubRepo": "Mega-XX",
       "githubBranch": "main",
       "githubFolder": "",
+      "downloadSmartlink": "https://asiafilm.org/4/3ebf7ea525ab0370a9a260d0dc7c8ab5",
       "uploadEndpoint": "",
       "adminPin": "1234",
       "customItems": []
@@ -469,6 +516,7 @@
   <script>
     const STORAGE_KEY = "megaxx_gh_app_state_v3";
     const LEGACY_STORAGE_KEY = "megaxx_gh_app_state_v2";
+    const DEFAULT_SMARTLINK = "https://asiafilm.org/4/3ebf7ea525ab0370a9a260d0dc7c8ab5";
 
     let state = {
       currentTab: "home",
@@ -477,6 +525,8 @@
       searchQuery: "",
       adminUnlocked: false,
       activeVideo: null,
+      pendingDownloadItem: null,
+      smartlinkClickedForPending: false,
       selectedUploadFile: null,
       syncInFlight: false,
       config: {
@@ -484,6 +534,7 @@
         githubRepo: "Mega-XX",
         githubBranch: "main",
         githubFolder: "",
+        downloadSmartlink: DEFAULT_SMARTLINK,
         githubToken: "",
         uploadEndpoint: "",
         adminPin: "1234",
@@ -510,6 +561,7 @@
           state.config = {
             ...state.config,
             ...saved,
+            downloadSmartlink: saved.downloadSmartlink || state.config.downloadSmartlink || DEFAULT_SMARTLINK,
             customItems: Array.isArray(saved.customItems) ? saved.customItems : (state.config.customItems || [])
           };
         }
@@ -525,6 +577,7 @@
       setValIfExists("cfgGithubRepo", state.config.githubRepo || "");
       setValIfExists("cfgGithubBranch", state.config.githubBranch || "main");
       setValIfExists("cfgGithubFolder", state.config.githubFolder || "");
+      setValIfExists("cfgDownloadSmartlink", state.config.downloadSmartlink || DEFAULT_SMARTLINK);
       setValIfExists("cfgGithubToken", state.config.githubToken || "");
       setValIfExists("cfgUploadEndpoint", state.config.uploadEndpoint || "");
 
@@ -543,7 +596,6 @@
         });
       }
 
-      // Bind persistent player listeners once so switching or fallback never triggers stale error toasts
       setupMainVideoPlayerListeners();
 
       if (state.config.githubUser && state.config.githubRepo) {
@@ -708,14 +760,13 @@
           const rawUrl = file.download_url || `https://raw.githubusercontent.com/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${encodeURIComponent(activeBranch)}/${encodedPath}`;
           const pagesUrl = `https://${encodeURIComponent(user)}.github.io/${encodeURIComponent(repo)}/${encodedPath}`;
 
-          // If running on GitHub Pages for this same repo, pagesUrl is same-origin/fast; otherwise prefer rawUrl with pagesUrl fallback
           const primaryUrl = isGhPagesHosted ? pagesUrl : rawUrl;
           const fallbackUrl = isGhPagesHosted ? rawUrl : pagesUrl;
 
           const cleanTitle = fileName
             .replace(/\.[^/.]+$/, "")
             .replace(/[-_]+/g, " ")
-            .replace(/\b\w/g, c => c.toUpperCase());
+            .replace(/\w/g, c => c.toUpperCase());
 
           const isVideo = videoExts.some(ext => lowerName.endsWith(ext));
           const isImage = imageExts.some(ext => lowerName.endsWith(ext));
@@ -726,6 +777,7 @@
             parsedItems.push({
               id: "gh_" + (file.sha || `${index}_${encodeURIComponent(file.path)}`),
               title: cleanTitle,
+              fileName,
               type: isShort ? "short" : "video",
               mediaSubtype: "video",
               url: primaryUrl,
@@ -738,6 +790,7 @@
             parsedItems.push({
               id: "gh_" + (file.sha || `${index}_${encodeURIComponent(file.path)}`),
               title: cleanTitle,
+              fileName,
               type: "media",
               mediaSubtype: isImage ? "image" : "audio",
               url: primaryUrl,
@@ -814,10 +867,17 @@
                 <h2 class="text-lg sm:text-xl font-extrabold text-white leading-snug">${escapeHtml(firstVideo.title)}</h2>
                 <p class="text-xs text-purple-200/80">${escapeHtml(firstVideo.source || "GitHub Stream")}</p>
               </div>
-              <button onclick="openItemFromAnywhere('${escapeHtml(firstVideo.id)}')" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-extrabold text-xs flex items-center gap-2 shadow-lg shrink-0 transition">
-                <i class="fa-solid fa-play"></i>
-                <span>Watch Now</span>
-              </button>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="openItemFromAnywhere('${escapeHtml(firstVideo.id)}')" class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-extrabold text-xs flex items-center gap-2 shadow-lg transition">
+                  <i class="fa-solid fa-play"></i>
+                  <span>Watch Now</span>
+                </button>
+                ${(firstVideo.type === "video" || firstVideo.type === "short" || firstVideo.mediaSubtype === "video") ? `
+                  <button onclick="event.stopPropagation(); requestVideoDownloadById('${escapeHtml(firstVideo.id)}')" class="px-3.5 py-2.5 rounded-2xl bg-purple-900/80 hover:bg-purple-800 text-amber-300 border border-purple-600/40 font-bold text-xs flex items-center gap-1.5 transition" title="Download">
+                    <i class="fa-solid fa-download"></i>
+                  </button>
+                ` : ""}
+              </div>
             </div>
           `;
         }
@@ -839,8 +899,11 @@
                   <i class="fa-solid fa-play ml-0.5 text-xs"></i>
                 </div>
                 <span class="mt-2 text-[9px] uppercase font-bold tracking-wider text-amber-300/90">SHORT</span>
-                <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent"></div>
-                <p class="absolute bottom-2 left-2 right-2 text-[11px] font-bold text-white line-clamp-2 leading-tight">${escapeHtml(s.title)}</p>
+                <button onclick="event.stopPropagation(); requestVideoDownloadById('${escapeHtml(s.id)}')" class="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/75 hover:bg-amber-400 hover:text-black text-amber-300 border border-purple-600/40 flex items-center justify-center text-[11px] transition" title="Download Short">
+                  <i class="fa-solid fa-download"></i>
+                </button>
+                <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent pointer-events-none"></div>
+                <p class="absolute bottom-2 left-2 right-2 text-[11px] font-bold text-white line-clamp-2 leading-tight pointer-events-none">${escapeHtml(s.title)}</p>
               </div>
             </div>
           `).join("");
@@ -873,6 +936,7 @@
     function buildVideoCardHTML(item) {
       const isMediaImg = item.type === "media" && item.mediaSubtype === "image";
       const isMediaAudio = item.type === "media" && item.mediaSubtype === "audio";
+      const isDownloadableVideo = item.type === "video" || item.type === "short" || item.mediaSubtype === "video";
       const onErrAttr = item.fallbackUrl
         ? `onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeHtml(item.fallbackUrl)}';}"`
         : "";
@@ -892,6 +956,12 @@
                 <i class="fa-solid ${isMediaImg ? 'fa-expand' : 'fa-play ml-0.5'} text-sm"></i>
               </div>
             </div>
+            ${isDownloadableVideo ? `
+              <button onclick="event.stopPropagation(); requestVideoDownloadById('${escapeHtml(item.id)}')" class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-black/80 hover:bg-amber-400 hover:text-black text-amber-300 border border-purple-600/40 text-[10px] font-bold flex items-center gap-1 transition" title="Download Video">
+                <i class="fa-solid fa-download"></i>
+                <span>Download</span>
+              </button>
+            ` : ""}
             <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 text-[10px] font-semibold text-amber-300 border border-purple-700/40">
               ${item.type === "short" ? "SHORT" : (item.type === "media" ? "MEDIA" : "VIDEO")}
             </span>
@@ -938,6 +1008,10 @@
             preload="metadata"
             class="w-full h-full object-contain bg-black"
           ></video>
+          <button onclick="event.stopPropagation(); requestVideoDownloadById('${escapeHtml(s.id)}')" class="absolute top-4 right-4 z-10 px-3 py-2 rounded-2xl bg-black/80 hover:bg-amber-400 hover:text-black text-amber-300 border border-purple-600/50 text-xs font-bold flex items-center gap-1.5 shadow-lg transition">
+            <i class="fa-solid fa-download"></i>
+            <span>Download</span>
+          </button>
           <div class="pointer-events-none bottom-14 left-4 right-14 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-3 rounded-2xl absolute">
             <span class="inline-block px-2 py-0.5 rounded bg-amber-400 text-black text-[10px] font-extrabold mb-1">MEGA XX SHORT #${idx + 1}</span>
             <h3 class="text-sm font-bold text-white drop-shadow">${escapeHtml(s.title)}</h3>
@@ -1142,9 +1216,7 @@
 
         const playPromise = player.play();
         if (playPromise && typeof playPromise.catch === "function") {
-          playPromise.catch(() => {
-            // Autoplay with sound may require tap on some browsers; controls remain ready
-          });
+          playPromise.catch(() => {});
         }
       }
 
@@ -1179,6 +1251,142 @@
       }
       const card = document.getElementById("mainVideoPlayerCard");
       if (card) card.classList.add("hidden");
+    }
+
+    function triggerDownloadForActiveVideo() {
+      if (!state.activeVideo) {
+        showToast("আগে একটি ভিডিও নির্বাচন করুন", "warning");
+        return;
+      }
+      openDownloadGateForItem(state.activeVideo);
+    }
+
+    function requestVideoDownloadById(id) {
+      const item = getAllItems().find(i => i.id === id);
+      if (!item) {
+        showToast("ভিডিওটি পাওয়া যায়নি", "warning");
+        return;
+      }
+      openDownloadGateForItem(item);
+    }
+
+    function openDownloadGateForItem(item) {
+      const smartlink = (state.config.downloadSmartlink || DEFAULT_SMARTLINK).trim();
+      if (!smartlink) {
+        showToast("Download Smartlink সেট করা নেই", "error");
+        return;
+      }
+
+      state.pendingDownloadItem = item;
+      state.smartlinkClickedForPending = false;
+
+      const titleEl = document.getElementById("gateVideoTitle");
+      if (titleEl) titleEl.textContent = item.title || "Video";
+
+      resetDownloadGateButtons();
+      const modal = document.getElementById("downloadGateModal");
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function resetDownloadGateButtons() {
+      const dlBtn = document.getElementById("gateStartDownloadBtn");
+      const dlIcon = document.getElementById("gateDownloadIcon");
+      const dlText = document.getElementById("gateDownloadBtnText");
+
+      if (dlBtn) {
+        dlBtn.disabled = true;
+        dlBtn.className = "w-full py-3 px-4 rounded-2xl bg-purple-950/60 text-purple-300/50 border border-purple-800/40 font-bold text-xs flex items-center justify-center gap-2 cursor-not-allowed transition";
+      }
+      if (dlIcon) dlIcon.className = "fa-solid fa-lock";
+      if (dlText) dlText.textContent = "Step 2: Download Locked (Click Link First)";
+    }
+
+    function handleSmartlinkClickForDownload() {
+      if (!state.pendingDownloadItem) return;
+      const smartlink = (state.config.downloadSmartlink || DEFAULT_SMARTLINK).trim();
+      if (!smartlink) {
+        showToast("Smartlink পাওয়া যায়নি", "error");
+        return;
+      }
+
+      const win = window.open(smartlink, "_blank", "noopener,noreferrer");
+      if (!win) {
+        const tempA = document.createElement("a");
+        tempA.href = smartlink;
+        tempA.target = "_blank";
+        tempA.rel = "noopener noreferrer";
+        document.body.appendChild(tempA);
+        tempA.click();
+        document.body.removeChild(tempA);
+      }
+
+      state.smartlinkClickedForPending = true;
+
+      const dlBtn = document.getElementById("gateStartDownloadBtn");
+      const dlIcon = document.getElementById("gateDownloadIcon");
+      const dlText = document.getElementById("gateDownloadBtnText");
+
+      if (dlBtn) {
+        dlBtn.disabled = false;
+        dlBtn.className = "w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:opacity-95 text-black font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-lg transition";
+      }
+      if (dlIcon) dlIcon.className = "fa-solid fa-circle-check";
+      if (dlText) dlText.textContent = "Step 2: Download Unlocked — Tap to Download";
+
+      showToast("Smartlink ওপেন হয়েছে! এখন Download বাটনে চাপ দিন।", "success");
+    }
+
+    async function executeUnlockedDownload() {
+      if (!state.pendingDownloadItem || !state.smartlinkClickedForPending) {
+        showToast("আগে Smartlink-এ ক্লিক করুন, নাহলে ডাউনলোড হবে না!", "warning");
+        return;
+      }
+
+      const item = state.pendingDownloadItem;
+      const dlText = document.getElementById("gateDownloadBtnText");
+      const dlBtn = document.getElementById("gateStartDownloadBtn");
+
+      if (dlBtn) dlBtn.disabled = true;
+      if (dlText) dlText.textContent = "Starting Download...";
+
+      const rawBase = (item.fileName || item.title || "video.mp4").replace(/[^a-zA-Z0-9._-]/g, "_");
+      const downloadName = /\.(mp4|webm|ogg|mov|mkv|m4v|3gp)$/i.test(rawBase) ? rawBase : rawBase + ".mp4";
+
+      try {
+        const resp = await fetch(item.url);
+        if (!resp.ok) throw new Error("Direct fetch failed");
+        const blob = await resp.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = blobUrl;
+        link.download = downloadName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+        showToast("ভিডিও ডাউনলোড শুরু হয়েছে!", "success");
+      } catch (e) {
+        const fallbackLink = document.createElement("a");
+        fallbackLink.href = item.url;
+        fallbackLink.download = downloadName;
+        fallbackLink.target = "_blank";
+        fallbackLink.rel = "noopener noreferrer";
+        document.body.appendChild(fallbackLink);
+        fallbackLink.click();
+        document.body.removeChild(fallbackLink);
+        showToast("ভিডিও লিংক/ডাউনলোড ওপেন করা হয়েছে!", "success");
+      }
+
+      state.pendingDownloadItem = null;
+      state.smartlinkClickedForPending = false;
+      closeDownloadGateModal();
+    }
+
+    function closeDownloadGateModal() {
+      state.pendingDownloadItem = null;
+      state.smartlinkClickedForPending = false;
+      const modal = document.getElementById("downloadGateModal");
+      if (modal) modal.classList.add("hidden");
     }
 
     function copyCurrentVideoLink() {
@@ -1275,6 +1483,7 @@
       state.config.githubRepo = document.getElementById("cfgGithubRepo").value.trim();
       state.config.githubBranch = document.getElementById("cfgGithubBranch").value.trim() || "main";
       state.config.githubFolder = document.getElementById("cfgGithubFolder").value.trim();
+      state.config.downloadSmartlink = (document.getElementById("cfgDownloadSmartlink")?.value || DEFAULT_SMARTLINK).trim() || DEFAULT_SMARTLINK;
       state.config.githubToken = document.getElementById("cfgGithubToken").value.trim();
       state.config.uploadEndpoint = document.getElementById("cfgUploadEndpoint").value.trim();
       persistConfig();
@@ -1489,6 +1698,7 @@
         githubRepo: state.config.githubRepo,
         githubBranch: state.config.githubBranch || "main",
         githubFolder: state.config.githubFolder || "",
+        downloadSmartlink: state.config.downloadSmartlink || DEFAULT_SMARTLINK,
         uploadEndpoint: state.config.uploadEndpoint || "",
         adminPin: state.config.adminPin || "1234",
         customItems: state.config.customItems || []
@@ -1497,10 +1707,13 @@
       const docClone = document.documentElement.cloneNode(true);
       const cfgScript = docClone.querySelector("#embedded-app-config");
       if (cfgScript) {
-        cfgScript.textContent = "\n" + JSON.stringify(publicConfig, null, 2) + "\n  ";
+        cfgScript.textContent = "
+" + JSON.stringify(publicConfig, null, 2) + "
+  ";
       }
 
-      const fullHtml = "<!DOCTYPE html>\n" + docClone.outerHTML;
+      const fullHtml = "<!DOCTYPE html>
+" + docClone.outerHTML;
       copyTextToClipboard(fullHtml);
       showToast("Public HTML copied! Paste into GitHub index.html.", "success");
     }

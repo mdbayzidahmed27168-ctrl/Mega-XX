@@ -1,4 +1,3 @@
-<!-- ... existing code ... -->
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
@@ -12,7 +11,6 @@
   <!-- Inter Font -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    /* Inline dark & purple base styles so UI never turns white if CDN is slow */
     html, body {
       background-color: #0b0614 !important;
       color: #ffffff !important;
@@ -21,9 +19,11 @@
       padding: 0;
     }
     .glass-bar {
-      background: rgba(16, 8, 30, 0.92) !important;
-      border-color: rgba(139, 92, 246, 0.25) !important;
+      background: rgba(16, 8, 30, 0.94) !important;
+      border-top: 1px solid rgba(139, 92, 246, 0.25) !important;
+      border-bottom: 1px solid rgba(139, 92, 246, 0.25) !important;
       color: #ffffff !important;
+      backdrop-filter: blur(12px);
     }
     .bg-cardDark, section > div, #featuredBanner, #mainVideoPlayerCard, #mediaModal > div, #pinModal > div {
       background-color: #160c29 !important;
@@ -36,6 +36,21 @@
     }
     input::placeholder {
       color: rgba(216, 180, 254, 0.65) !important;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .snap-y-container {
+      height: calc(100vh - 175px);
+      scroll-snap-type: y mandatory;
+    }
+    .snap-item {
+      height: calc(100vh - 175px);
+      scroll-snap-align: start;
     }
   </style>
   <script>
@@ -53,13 +68,60 @@
     }
   </script>
 </head>
+<body class="min-h-screen pb-24">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-40 glass-bar px-4 py-3">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 shrink-0 cursor-pointer" onclick="switchTab('home')">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-600 to-amber-500 flex items-center justify-center text-white font-black shadow-lg">
+          XX
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white leading-none">
+            MEGA <span class="text-amber-400">XX</span>
+          </h1>
+          <div id="repoStatusBadge" class="text-[10px] text-purple-300/80 flex items-center gap-1 mt-0.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span>
+            <span>Ready</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search Box -->
+      <div class="flex-1 max-w-xs">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-purple-300/70"></i>
+          <input id="globalSearchInput" type="text" placeholder="Search videos..."
+            class="w-full rounded-xl pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:border-amber-400" />
+        </div>
+      </div>
+
+      <!-- Quick Sync Button -->
+      <button onclick="manualSyncGitHub()" class="p-2.5 rounded-xl bg-purple-900/60 hover:bg-purple-800 text-amber-400 border border-purple-700/40 text-xs shrink-0 transition" title="Sync GitHub">
+        <i id="syncIcon" class="fa-solid fa-rotate"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast Notification Box -->
+  <div id="toastBox" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-2xl bg-purple-950 border border-amber-400/50 shadow-2xl flex items-center gap-2 text-xs font-semibold text-white max-w-[90vw]">
+    <i id="toastIcon" class="fa-solid fa-circle-info text-amber-400"></i>
+    <span id="toastMsg">Notification</span>
+  </div>
+
+  <!-- Main Content Area -->
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- ================= 1. HOME VIEW ================= -->
+    <section id="view-home" class="view-section space-y-4">
       <div id="featuredBanner" class="relative rounded-3xl overflow-hidden bg-gradient-to-br from-purple-900 via-indigo-950 to-black border border-purple-600/30 shadow-2xl">
         <div class="p-6 text-center space-y-2.5">
           <div class="w-12 h-12 rounded-2xl bg-purple-800/50 border border-purple-500/30 mx-auto flex items-center justify-center text-amber-400 text-xl">
             <i class="fa-solid fa-film"></i>
           </div>
           <h2 class="text-lg font-extrabold text-white">Welcome to MEGA <span class="text-amber-400">XX</span></h2>
-          <p class="text-xs text-purple-200/80 max-w-md mx-auto">No videos or media have been uploaded yet. All videos uploaded to the connected GitHub repository will appear here automatically.</p>
+          <p class="text-xs text-purple-200/80 max-w-md mx-auto">Loading videos from GitHub repository...</p>
         </div>
       </div>
 
@@ -80,9 +142,7 @@
           </h3>
           <button onclick="switchTab('shorts')" class="text-xs text-amber-400 hover:underline font-medium">View All</button>
         </div>
-        <div id="homeShortsRow" class="flex gap-3 overflow-x-auto no-scrollbar pb-1">
-          <!-- Rendered by JS -->
-        </div>
+        <div id="homeShortsRow" class="flex gap-3 overflow-x-auto no-scrollbar pb-1"></div>
       </div>
 
       <!-- Latest Videos Section -->
@@ -94,9 +154,7 @@
           </h3>
           <span id="homeVideoCount" class="text-[11px] text-purple-300/70">0 items</span>
         </div>
-        <div id="homeVideosList" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <!-- Rendered by JS -->
-        </div>
+        <div id="homeVideosList" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
       </div>
     </section>
 
@@ -111,9 +169,7 @@
           Swipe / Scroll
         </span>
       </div>
-      <div id="shortsContainer" class="snap-y-container no-scrollbar rounded-3xl overflow-y-scroll border border-purple-800/40 bg-black shadow-2xl">
-        <!-- Rendered by JS -->
-      </div>
+      <div id="shortsContainer" class="snap-y-container no-scrollbar rounded-3xl overflow-y-scroll border border-purple-800/40 bg-black shadow-2xl"></div>
     </section>
 
     <!-- ================= 3. VIDEOS VIEW ================= -->
@@ -155,9 +211,7 @@
       </div>
 
       <!-- Full Videos Grid -->
-      <div id="allVideosGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <!-- Rendered by JS -->
-      </div>
+      <div id="allVideosGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
     </section>
 
     <!-- ================= 4. MEDIA VIEW ================= -->
@@ -177,9 +231,7 @@
         </div>
       </div>
 
-      <div id="mediaGalleryGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <!-- Rendered by JS -->
-      </div>
+      <div id="mediaGalleryGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
     </section>
 
     <!-- ================= 5. SECRET ADMIN PANEL (?megaadmin) ================= -->
@@ -195,7 +247,7 @@
         </div>
         <input id="adminPinInput" type="password" maxlength="10" placeholder="Enter PIN..."
           class="w-full text-center tracking-widest text-lg font-bold bg-purple-950/70 border border-purple-600/50 rounded-2xl py-3 px-4 text-white focus:outline-none focus:border-amber-400" />
-        <button onclick="unlockAdminPanel()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-amber-500 hover:opacity-95 font-bold text-sm text-white shadow-lg transition active:scale-98">
+        <button onclick="unlockAdminPanel()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-amber-500 hover:opacity-95 font-bold text-sm text-white shadow-lg transition">
           Open Admin Panel
         </button>
       </div>
@@ -209,7 +261,7 @@
               <i class="fa-solid fa-sliders text-amber-400"></i>
               <span>MEGA XX Admin Control</span>
             </h2>
-            <p class="text-[11px] text-purple-200/80">Connect your GitHub repository & upload videos directly</p>
+            <p class="text-[11px] text-purple-200/80">Connect your GitHub repository & manage videos</p>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="exportStandaloneHTML()" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs flex items-center gap-1.5 shadow transition">
@@ -255,10 +307,9 @@
             </div>
           </div>
 
-          <!-- Optional GitHub Token for Direct Upload from Phone -->
           <div class="pt-1">
-            <label class="block text-[11px] font-semibold text-purple-300 mb-1">GitHub Personal Access Token (Only needed to upload directly from this app)</label>
-            <input id="cfgGithubToken" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx (Optional)"
+            <label class="block text-[11px] font-semibold text-purple-300 mb-1">Secure Upload Worker URL (Optional)</label>
+            <input id="cfgUploadEndpoint" type="url" placeholder="https://your-worker.your-subdomain.workers.dev"
               class="w-full bg-purple-950/60 border border-purple-700/50 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
           </div>
 
@@ -273,16 +324,12 @@
           </div>
         </div>
 
-        <!-- Step 2: Direct Upload to GitHub from Phone/Browser -->
+        <!-- Step 2: Direct Upload via Worker -->
         <div class="p-4 rounded-3xl bg-cardDark border border-purple-700/40 space-y-3.5">
           <h3 class="text-sm font-bold text-amber-400 flex items-center gap-2">
             <i class="fa-solid fa-cloud-arrow-up"></i>
-            <span>2. Direct Upload to GitHub (From Phone/PC)</span>
+            <span>2. Direct Upload to GitHub (Via Worker)</span>
           </h3>
-          <p class="text-xs text-purple-200/80">
-            Select a video, short, or image from your device to upload directly into your GitHub repository.
-          </p>
-
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-[11px] font-semibold text-purple-300 mb-1">Content Title</label>
@@ -304,7 +351,7 @@
             <label for="fileUploadInput" class="cursor-pointer flex flex-col items-center gap-1.5">
               <i class="fa-solid fa-file-video text-2xl text-amber-400"></i>
               <span id="selectedFileName" class="text-xs font-semibold text-white">Tap here to choose a file</span>
-              <span class="text-[10px] text-purple-300/70">MP4, WebM, JPG, PNG, MP3 (Recommended under 25MB)</span>
+              <span class="text-[10px] text-purple-300/70">MP4, WebM, JPG, PNG, MP3</span>
             </label>
           </div>
 
@@ -340,9 +387,7 @@
             <h3 class="text-sm font-bold text-white">Manage Content (<span id="adminTotalCount">0</span>)</h3>
             <button onclick="clearManualItems()" class="text-[11px] text-red-400 hover:underline">Clear Custom Links</button>
           </div>
-          <div id="adminItemsList" class="space-y-2 max-h-72 overflow-y-auto pr-1">
-            <!-- Rendered by JS -->
-          </div>
+          <div id="adminItemsList" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
         </div>
       </div>
     </section>
@@ -401,22 +446,20 @@
     </div>
   </div>
 
-  <!-- Embedded Public Configuration (Updated automatically when copying public HTML) -->
+  <!-- Embedded Public Configuration -->
   <script id="embedded-app-config" type="application/json">
     {
       "githubUser": "mdbayzidahmed27168-ctrl",
       "githubRepo": "Mega-XX",
       "githubBranch": "main",
       "githubFolder": "",
+      "uploadEndpoint": "",
       "adminPin": "1234",
       "customItems": []
     }
   </script>
 
   <script>
-    // =========================================================================
-    // 1. STATE & CONFIGURATION
-    // =========================================================================
     const STORAGE_KEY = "megaxx_gh_app_state_v2";
 
     let state = {
@@ -428,32 +471,35 @@
       activeVideo: null,
       selectedUploadFile: null,
       config: {
-        githubUser: "",
-        githubRepo: "",
+        githubUser: "mdbayzidahmed27168-ctrl",
+        githubRepo: "Mega-XX",
         githubBranch: "main",
         githubFolder: "",
-        githubToken: "",
+        uploadEndpoint: "",
         adminPin: "1234",
         customItems: []
       },
-      githubItems: [] // Dynamically fetched from GitHub repository
+      githubItems: []
     };
 
-    // =========================================================================
-    // 2. INITIALIZATION
-    // =========================================================================
     function initApp() {
-      // Load embedded config first
       try {
-        const embeddedRaw = document.getElementById("embedded-app-config").textContent.trim();
-        const embeddedCfg = JSON.parse(embeddedRaw);
-        state.config = { ...state.config, ...embeddedCfg };
+        const embeddedEl = document.getElementById("embedded-app-config");
+        if (embeddedEl) {
+          const embeddedCfg = JSON.parse(embeddedEl.textContent.trim());
+          state.config = { ...state.config, ...embeddedCfg };
+        }
       } catch (e) {
         console.warn("Embedded config parse skipped:", e);
       }
 
-      // Load local admin overrides from localStorage
-      // Populate admin inputs safely
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        state.config = { ...state.config, ...saved };
+      } catch (e) {
+        console.warn("Saved settings could not be loaded:", e);
+      }
+
       const setValIfExists = (id, val) => {
         const el = document.getElementById(id);
         if (el) el.value = val;
@@ -462,25 +508,8 @@
       setValIfExists("cfgGithubRepo", state.config.githubRepo || "");
       setValIfExists("cfgGithubBranch", state.config.githubBranch || "main");
       setValIfExists("cfgGithubFolder", state.config.githubFolder || "");
-      setValIfExists("cfgGithubToken", state.config.githubToken || "");
+      setValIfExists("cfgUploadEndpoint", state.config.uploadEndpoint || "");
 
-      // Bind the upload action explicitly as well as the inline fallback.
-      // This makes the Admin upload button work reliably in mobile browsers.
-      const uploadButton = document.getElementById("btnDirectUpload");
-      if (uploadButton && !uploadButton.dataset.uploadBound) {
-        uploadButton.dataset.uploadBound = "1";
-        uploadButton.type = "button";
-        uploadButton.removeAttribute("onclick"); // avoid firing the same upload twice
-        uploadButton.addEventListener("click", (event) => {
-          event.preventDefault();
-          uploadFileToGitHub().catch((error) => {
-            console.error("Upload button error:", error);
-            showToast("Upload error: " + (error.message || "Unknown error"), "error");
-          });
-        });
-      }
-
-      // Search listener safely
       const searchInput = document.getElementById("globalSearchInput");
       if (searchInput) {
         searchInput.addEventListener("input", (e) => {
@@ -489,7 +518,6 @@
         });
       }
 
-      // Enter key on PIN input safely
       const pinInput = document.getElementById("adminPinInput");
       if (pinInput) {
         pinInput.addEventListener("keydown", (e) => {
@@ -497,15 +525,13 @@
         });
       }
 
-      // Auto sync from GitHub if configured, otherwise show empty state
       if (state.config.githubUser && state.config.githubRepo) {
         syncFromGitHub(false);
       } else {
-        updateRepoBadge("No content yet", "bg-gray-500");
+        updateRepoBadge("No repo connected", "bg-gray-500");
         renderAllViews();
       }
 
-      // Check secret URL route (?megaadmin or #megaadmin)
       checkSecretAdminRoute();
     }
 
@@ -531,13 +557,10 @@
       );
     }
 
-    // =========================================================================
-    // 3. GITHUB API SYNC (FETCH VIDEOS, SHORTS & MEDIA AUTOMATICALLY)
-    // =========================================================================
     async function syncFromGitHub(showToastMsg = true) {
       const user = (state.config.githubUser || "").trim();
       const repo = (state.config.githubRepo || "").trim();
-      let branch = (state.config.githubBranch || "").trim();
+      let branch = (state.config.githubBranch || "main").trim() || "main";
       const folder = (state.config.githubFolder || "").trim().replace(/^\/+|\/+$/g, "");
 
       if (!user || !repo) {
@@ -547,63 +570,48 @@
       }
 
       const syncIcon = document.getElementById("syncIcon");
-      syncIcon.classList.add("fa-spin");
+      if (syncIcon) syncIcon.classList.add("fa-spin");
       updateRepoBadge("Syncing GitHub...", "bg-amber-400");
 
       try {
         const headers = { "Accept": "application/vnd.github.v3+json" };
-        if (state.config.githubToken) {
-          headers["Authorization"] = `token ${state.config.githubToken}`;
-        }
-
-        // Auto-detect default branch if not specified or if default fails
-        if (!branch) {
-          const repoInfoRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}`, { headers });
-          if (repoInfoRes.ok) {
-            const repoInfoText = await repoInfoRes.text();
-            if (!repoInfoText.trim().startsWith("<")) {
-              const repoInfo = JSON.parse(repoInfoText);
-              branch = repoInfo.default_branch || "main";
-            } else {
-              branch = "main";
-            }
-          } else {
-            branch = "main";
-          }
-        }
-
-        // Use Git Trees API (recursive=1) so videos inside ANY subfolder are also found automatically
-        const treeApiUrl = `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1&t=${Date.now()}`;
-        let response = await fetch(treeApiUrl, { headers });
+        // Auto-detect default branch if needed
+        let branchesToTry = [branch, branch === "main" ? "master" : "main"];
         let files = [];
+        let activeBranch = branch;
 
-        if (response.ok) {
-          const treeText = await response.text();
-          if (treeText.trim().startsWith("<")) {
-            throw new Error("Received HTML instead of JSON from GitHub Trees API.");
+        for (const b of branchesToTry) {
+          const treeApiUrl = `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(b)}?recursive=1&t=${Date.now()}`;
+          const response = await fetch(treeApiUrl, { headers });
+          if (response.ok) {
+            const data = await response.json();
+            files = Array.isArray(data.tree) ? data.tree : [];
+            activeBranch = b;
+            break;
           }
-          const data = JSON.parse(treeText);
-          files = Array.isArray(data.tree) ? data.tree : [];
-        } else {
-          // Fallback to Contents API if Git Trees API is blocked or branch differs
+          // Fallback to Contents API for this branch
           const contentsPath = folder ? `contents/${encodeURIComponent(folder)}` : "contents";
-          const contentsUrl = `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${contentsPath}?ref=${encodeURIComponent(branch)}&t=${Date.now()}`;
+          const contentsUrl = `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${contentsPath}?ref=${encodeURIComponent(b)}&t=${Date.now()}`;
           const contentsRes = await fetch(contentsUrl, { headers });
-          if (!contentsRes.ok) {
-            throw new Error(`Repo/Branch not found (${contentsRes.status}). Check username, repo & branch.`);
+          if (contentsRes.ok) {
+            const contentsData = await contentsRes.json();
+            files = (Array.isArray(contentsData) ? contentsData : []).map(entry => ({
+              type: entry.type === "file" ? "blob" : entry.type,
+              path: entry.path,
+              sha: entry.sha,
+              size: entry.size,
+              download_url: entry.download_url
+            }));
+            activeBranch = b;
+            break;
           }
-          const contentsText = await contentsRes.text();
-          if (contentsText.trim().startsWith("<")) {
-            throw new Error("Received HTML instead of JSON from GitHub Contents API.");
+          if (response.status === 403 || contentsRes.status === 403) {
+            throw new Error("GitHub API Rate Limit (403). Switching to Pages mode...");
           }
-          const contentsData = JSON.parse(contentsText);
-          files = (Array.isArray(contentsData) ? contentsData : []).map(entry => ({
-            type: entry.type === "file" ? "blob" : entry.type,
-            path: entry.path,
-            sha: entry.sha,
-            size: entry.size,
-            download_url: entry.download_url
-          }));
+        }
+
+        if (!files.length) {
+          throw new Error("No files found via API. Check if repo is Public.");
         }
 
         const videoExts = [".mp4", ".webm", ".ogg", ".mov", ".mkv", ".m4v", ".3gp"];
@@ -619,8 +627,9 @@
           const fileName = file.path.split("/").pop();
           const lowerName = fileName.toLowerCase();
           const encodedPath = file.path.split("/").map(encodeURIComponent).join("/");
-          const rawUrl = file.download_url || `https://raw.githubusercontent.com/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${encodedPath}`;
-          const mediaUrl = `https://media.githubusercontent.com/media/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${encodedPath}`;
+          // Prefer GitHub Pages direct URL first (fast & works on mobile), fallback to raw.githubusercontent
+          const pagesUrl = `https://${encodeURIComponent(user)}.github.io/${encodeURIComponent(repo)}/${encodedPath}`;
+          const rawUrl = file.download_url || `https://raw.githubusercontent.com/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${encodeURIComponent(activeBranch)}/${encodedPath}`;
 
           const cleanTitle = fileName
             .replace(/\.[^/.]+$/, "")
@@ -638,8 +647,8 @@
               title: cleanTitle,
               type: isShort ? "short" : "video",
               mediaSubtype: "video",
-              url: rawUrl,
-              fallbackUrl: mediaUrl,
+              url: pagesUrl,
+              fallbackUrl: rawUrl,
               thumb: "",
               source: `GitHub • ${user}/${repo}`,
               size: formatBytes(file.size)
@@ -650,9 +659,9 @@
               title: cleanTitle,
               type: "media",
               mediaSubtype: isImage ? "image" : "audio",
-              url: rawUrl,
-              fallbackUrl: mediaUrl,
-              thumb: isImage ? rawUrl : "",
+              url: pagesUrl,
+              fallbackUrl: rawUrl,
+              thumb: isImage ? pagesUrl : "",
               source: `GitHub • ${user}/${repo}`,
               size: formatBytes(file.size)
             });
@@ -663,66 +672,21 @@
         updateRepoBadge(`Synced (${parsedItems.length} files)`, "bg-emerald-400");
         autoDetectVideoOrientations();
         if (showToastMsg) {
-          showToast(`Found ${parsedItems.length} media/video files from GitHub!`, "success");
+          showToast(`Found ${parsedItems.length} video/media files from GitHub!`, "success");
         }
       } catch (err) {
         console.error(err);
-        // Try GitHub Pages direct fallback for known files if API is rate-limited
-        const pagesFallback = loadGitHubPagesFallback(user, repo);
-        if (pagesFallback.length > 0) {
-          state.githubItems = pagesFallback;
-          updateRepoBadge(`Pages Mode (${pagesFallback.length} files)`, "bg-amber-400");
-          autoDetectVideoOrientations();
-          renderAllViews();
-          if (showToastMsg) {
-            showToast("GitHub API limit hit. Loaded via GitHub Pages fallback!", "warning");
-          }
-          return;
-        }
-        updateRepoBadge("Sync failed", "bg-red-400");
+        updateRepoBadge("Sync failed - Make Repo Public", "bg-red-400");
         if (showToastMsg) {
-          showToast("GitHub Sync Error: " + err.message, "error");
+          showToast("GitHub Sync: " + err.message, "error");
         }
       } finally {
-        syncIcon.classList.remove("fa-spin");
+        if (syncIcon) syncIcon.classList.remove("fa-spin");
         renderAllViews();
       }
     }
 
-    // Fallback using GitHub Pages URLs when GitHub REST API is rate-limited
-    function loadGitHubPagesFallback(user, repo) {
-      const knownFiles = [
-        "Shenaya_finger.mp4",
-        "VID_20261211_150441_531.mp4",
-        "VID_20261211_150502_392.mp4",
-        "video1.mp4",
-        "video2.mp4"
-      ];
-      const pagesBase = `https://${encodeURIComponent(user)}.github.io/${encodeURIComponent(repo)}/`;
-      return knownFiles.map((fileName, idx) => {
-        const cleanTitle = fileName
-          .replace(/\.[^/.]+$/, "")
-          .replace(/[-_]+/g, " ")
-          .replace(/\b\w/g, c => c.toUpperCase());
-        return {
-          id: "gh_pages_" + idx,
-          title: cleanTitle,
-          type: "video",
-          mediaSubtype: "video",
-          url: pagesBase + encodeURIComponent(fileName),
-          fallbackUrl: `https://raw.githubusercontent.com/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/main/${encodeURIComponent(fileName)}`,
-          thumb: "",
-          source: `GitHub Pages • ${user}/${repo}`,
-          size: ""
-        };
-      });
-    }
-
     function manualSyncGitHub() {
-      if (!state.config.githubUser || !state.config.githubRepo) {
-        showToast("No GitHub repository connected yet", "info");
-        return;
-      }
       syncFromGitHub(true);
     }
 
@@ -732,7 +696,6 @@
       badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotColorClass} inline-block"></span><span>${text}</span>`;
     }
 
-    // Automatically detect portrait (9:16) vs landscape (16:9) videos without needing special filenames
     function autoDetectVideoOrientations() {
       state.githubItems.forEach(item => {
         if (item.mediaSubtype !== "video") return;
@@ -751,9 +714,6 @@
       });
     }
 
-    // =========================================================================
-    // 4. RENDERING VIEWS (HOME, SHORTS, VIDEOS, MEDIA, ADMIN)
-    // =========================================================================
     function renderAllViews() {
       renderHomeView();
       renderShortsView();
@@ -762,14 +722,12 @@
       renderAdminItems();
     }
 
-    // --- A. HOME VIEW ---
     function renderHomeView() {
       const items = getAllItems();
       const filtered = state.homeCategory === "all"
         ? items
         : items.filter(i => i.type === state.homeCategory);
 
-      // Update Featured Banner dynamically
       const banner = document.getElementById("featuredBanner");
       const firstVideo = items.find(i => i.type === "video" || i.type === "short") || items[0];
       if (banner) {
@@ -780,7 +738,7 @@
                 <i class="fa-solid fa-film"></i>
               </div>
               <h2 class="text-lg font-extrabold text-white">Welcome to MEGA <span class="text-amber-400">XX</span></h2>
-              <p class="text-xs text-purple-200/80 max-w-md mx-auto">No videos or media have been uploaded yet. All videos uploaded to the connected GitHub repository will appear here automatically.</p>
+              <p class="text-xs text-purple-200/80 max-w-md mx-auto">No videos or media found yet. Upload .mp4 files to your GitHub repository and tap Refresh.</p>
             </div>
           `;
         } else {
@@ -793,7 +751,7 @@
                 <h2 class="text-lg sm:text-xl font-extrabold text-white leading-snug">${escapeHtml(firstVideo.title)}</h2>
                 <p class="text-xs text-purple-200/80">${escapeHtml(firstVideo.source || "GitHub Stream")}</p>
               </div>
-              <button onclick="openItemFromAnywhere('${firstVideo.id}')" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-extrabold text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 shrink-0 transition active:scale-95">
+              <button onclick="openItemFromAnywhere('${firstVideo.id}')" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-extrabold text-xs flex items-center gap-2 shadow-lg shrink-0 transition">
                 <i class="fa-solid fa-play"></i>
                 <span>Watch Now</span>
               </button>
@@ -802,7 +760,6 @@
         }
       }
 
-      // Home Shorts Row (show only if shorts exist)
       const shortsSection = document.getElementById("homeShortsSection");
       const shorts = items.filter(i => i.type === "short");
       const shortsRow = document.getElementById("homeShortsRow");
@@ -827,7 +784,6 @@
         }
       }
 
-      // Home Video Cards List (show videos and any non-short items on All, or matching category)
       const homeVideos = state.homeCategory === "all"
         ? filtered.filter(i => i.type !== "short")
         : filtered;
@@ -883,13 +839,12 @@
       `;
     }
 
-    // --- B. SHORTS VIEW ---
     function renderShortsView() {
       const items = getAllItems();
-      let shorts = items.filter(i => i.type === "short");
-
+      const shorts = items.filter(i => i.type === "short");
       const container = document.getElementById("shortsContainer");
       if (!container) return;
+
       if (shorts.length === 0) {
         container.innerHTML = `
           <div class="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
@@ -923,7 +878,6 @@
       `).join("");
     }
 
-    // --- C. VIDEOS VIEW ---
     function renderVideosView() {
       const items = getAllItems();
       const videos = items.filter(i => i.type === "video" || i.type === "short");
@@ -945,7 +899,6 @@
       grid.innerHTML = videos.map(v => buildVideoCardHTML(v)).join("");
     }
 
-    // --- D. MEDIA VIEW ---
     function renderMediaView() {
       const items = getAllItems();
       let mediaItems = items.filter(i => i.type === "media" || i.mediaSubtype === "image" || i.mediaSubtype === "audio");
@@ -990,7 +943,6 @@
       }).join("");
     }
 
-    // --- E. ADMIN CONTENT LIST ---
     function renderAdminItems() {
       const items = getAllItems();
       const countEl = document.getElementById("adminTotalCount");
@@ -1028,18 +980,12 @@
       }).join("");
     }
 
-    // =========================================================================
-    // 5. NAVIGATION & PLAYER INTERACTIONS
-    // =========================================================================
     function switchTab(tabName) {
       state.currentTab = tabName;
-
-      // Hide all views
       document.querySelectorAll(".view-section").forEach(sec => sec.classList.add("hidden"));
       const activeView = document.getElementById(`view-${tabName}`);
       if (activeView) activeView.classList.remove("hidden");
 
-      // Update bottom nav button styles
       document.querySelectorAll(".nav-btn").forEach(btn => {
         if (btn.dataset.tab === tabName) {
           btn.classList.remove("text-gray-400");
@@ -1050,7 +996,6 @@
         }
       });
 
-      // Pause shorts if leaving shorts tab
       if (tabName !== "shorts") {
         document.querySelectorAll("#shortsContainer video").forEach(v => v.pause());
       }
@@ -1096,7 +1041,6 @@
         return;
       }
 
-      // Open in Videos Tab Player
       switchTab("videos");
       state.activeVideo = item;
       const card = document.getElementById("mainVideoPlayerCard");
@@ -1170,9 +1114,6 @@
       document.getElementById("mediaModal").classList.add("hidden");
     }
 
-    // =========================================================================
-    // 6. SECRET ADMIN PANEL LOGIC (?megaadmin)
-    // =========================================================================
     function unlockAdminPanel() {
       const entered = document.getElementById("adminPinInput").value.trim();
       const expected = state.config.adminPin || "1234";
@@ -1220,8 +1161,7 @@
       state.config.githubRepo = document.getElementById("cfgGithubRepo").value.trim();
       state.config.githubBranch = document.getElementById("cfgGithubBranch").value.trim() || "main";
       state.config.githubFolder = document.getElementById("cfgGithubFolder").value.trim();
-      state.config.githubToken = document.getElementById("cfgGithubToken").value.trim();
-
+      state.config.uploadEndpoint = document.getElementById("cfgUploadEndpoint").value.trim();
       persistConfig();
       syncFromGitHub(true);
     }
@@ -1234,7 +1174,6 @@
       }
     }
 
-    // --- Direct File Upload to GitHub API ---
     function handleFileSelect(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -1251,97 +1190,41 @@
       const repo = (document.getElementById("cfgGithubRepo")?.value || state.config.githubRepo || "").trim();
       const branch = (document.getElementById("cfgGithubBranch")?.value || state.config.githubBranch || "main").trim() || "main";
       const folder = (document.getElementById("cfgGithubFolder")?.value || state.config.githubFolder || "").trim().replace(/^\/+|\/+$/g, "");
-      const token = (document.getElementById("cfgGithubToken")?.value || state.config.githubToken || "").trim();
+      const endpoint = (document.getElementById("cfgUploadEndpoint")?.value || state.config.uploadEndpoint || "").trim();
       const fileInput = document.getElementById("fileUploadInput");
       const file = state.selectedUploadFile || fileInput?.files?.[0] || null;
       const category = document.getElementById("uploadCategory")?.value || "video";
+      const title = document.getElementById("uploadTitle")?.value.trim() || file?.name || "Video";
 
-      if (!user || !repo) {
-        showToast("Enter GitHub Username and Repository, then tap Save & Sync GitHub", "warning");
-        return;
-      }
-      if (!file) {
-        showToast("Choose a video or media file first", "warning");
-        fileInput?.click();
-        return;
-      }
-      if (!token) {
-        showToast("GitHub Token is missing. Enter it in GitHub Settings first.", "warning");
-        document.getElementById("cfgGithubToken")?.focus();
-        return;
-      }
-      // GitHub Contents API is not suitable for very large browser uploads.
-      if (file.size > 25 * 1024 * 1024) {
-        showToast("This file is over 25 MB. Choose a smaller file for this upload method.", "warning");
-        return;
-      }
+      if (!user || !repo) { showToast("GitHub Username এবং Repository পূরণ করুন", "warning"); return; }
+      if (!endpoint) { showToast("Worker URL দেওয়া নেই। সরাসরি GitHub-এ ফাইল আপলোড করে Refresh চাপুন।", "warning"); return; }
+      if (!file) { showToast("আগে ভিডিও/ফাইল নির্বাচন করুন", "warning"); fileInput?.click(); return; }
 
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Uploading to GitHub...</span>`;
-      }
-
+      if (btn) { btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Uploading...</span>`; }
       try {
-        // Use the current form values for this upload; do not require a separate save first.
-        state.config.githubUser = user;
-        state.config.githubRepo = repo;
-        state.config.githubBranch = branch;
-        state.config.githubFolder = folder;
-        state.config.githubToken = token;
+        const form = new FormData();
+        form.append("file", file, file.name);
+        form.append("owner", user);
+        form.append("repo", repo);
+        form.append("branch", branch);
+        form.append("folder", folder);
+        form.append("category", category);
+        form.append("title", title);
+        const res = await fetch(endpoint, { method: "POST", body: form });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.error || `Upload failed (${res.status})`);
 
-        const base64Content = await fileToBase64(file);
-        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-        const prefix = category === "short" && !safeName.toLowerCase().includes("short") ? "short_" : "";
-        const finalFileName = `${Date.now()}_${prefix}${safeName}`;
-        const repoPath = (folder ? `${folder}/${finalFileName}` : finalFileName)
-          .split("/").map(encodeURIComponent).join("/");
-        const apiUrl = `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/contents/${repoPath}`;
-
-        const res = await fetch(apiUrl, {
-          method: "PUT",
-          headers: {
-            "Authorization": `Bearer ${token}`,
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            message: `Upload ${finalFileName} via MEGA XX Admin`,
-            content: base64Content,
-            branch
-          })
-        });
-
-        const responseData = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const detail = responseData.message || `GitHub returned HTTP ${res.status}`;
-          throw new Error(detail);
-        }
-
-        showToast("Upload successful! Syncing the repository now...", "success");
+        showToast("ভিডিও আপলোড হয়েছে! Sync হচ্ছে...", "success");
         state.selectedUploadFile = null;
         if (fileInput) fileInput.value = "";
-        const nameLabel = document.getElementById("selectedFileName");
-        if (nameLabel) nameLabel.textContent = "Tap here to choose a file";
-        const titleInput = document.getElementById("uploadTitle");
-        if (titleInput) titleInput.value = "";
-        await new Promise(resolve => setTimeout(resolve, 900));
         await syncFromGitHub(true);
       } catch (err) {
-        console.error("GitHub upload failed:", err);
-        showToast("Upload failed: " + (err.message || "Check token, repository permission, and connection"), "error");
+        showToast("Upload failed: " + err.message, "error");
       } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = `<i class="fa-solid fa-upload"></i><span>Upload to GitHub Repository</span>`;
-        }
+        if (btn) { btn.disabled = false; btn.innerHTML = `<i class="fa-solid fa-upload"></i><span>Upload to GitHub Repository</span>`; }
       }
     }
 
-    // Keep the handler available to the button's inline fallback.
-    window.uploadFileToGitHub = uploadFileToGitHub;
-
-    // --- Manual Custom Link Addition ---
     function addManualVideoItem() {
       const title = document.getElementById("manualTitle").value.trim();
       const url = document.getElementById("manualUrl").value.trim();
@@ -1386,13 +1269,13 @@
       showToast("All custom links cleared", "info");
     }
 
-    // --- Export Standalone Public HTML ---
     function exportStandaloneHTML() {
       const publicConfig = {
         githubUser: state.config.githubUser,
         githubRepo: state.config.githubRepo,
         githubBranch: state.config.githubBranch || "main",
         githubFolder: state.config.githubFolder || "",
+        uploadEndpoint: state.config.uploadEndpoint || "",
         adminPin: state.config.adminPin || "1234",
         customItems: state.config.customItems || []
       };
@@ -1405,23 +1288,7 @@
 
       const fullHtml = "<!DOCTYPE html>\n" + docClone.outerHTML;
       copyTextToClipboard(fullHtml);
-      showToast("Public HTML copied! Paste this into your GitHub Pages index.html.", "success");
-    }
-
-    // =========================================================================
-    // 7. UTILITY FUNCTIONS
-    // =========================================================================
-    function fileToBase64(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const result = reader.result;
-          const base64 = result.split(",")[1];
-          resolve(base64);
-        };
-        reader.onerror = error => reject(error);
-        reader.readAsDataURL(file);
-      });
+      showToast("Public HTML copied! Paste into GitHub index.html.", "success");
     }
 
     function formatBytes(bytes) {
@@ -1461,6 +1328,7 @@
       const box = document.getElementById("toastBox");
       const msgEl = document.getElementById("toastMsg");
       const iconEl = document.getElementById("toastIcon");
+      if (!box || !msgEl || !iconEl) return;
 
       msgEl.textContent = message;
       iconEl.className = "fa-solid " + (
@@ -1477,7 +1345,6 @@
       }, 3500);
     }
 
-    // Start app on load
     window.addEventListener("DOMContentLoaded", initApp);
   </script>
 </body>

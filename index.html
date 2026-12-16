@@ -191,7 +191,7 @@
       <!-- Active Video Player Box -->
       <div id="mainVideoPlayerCard" class="hidden rounded-3xl overflow-hidden bg-cardDark border border-purple-600/40 shadow-2xl">
         <div class="relative bg-black aspect-video w-full">
-          <video id="activeVideoPlayer" controls playsinline class="w-full h-full object-contain"></video>
+          <video id="activeVideoPlayer" controls playsinline preload="metadata" class="w-full h-full object-contain"></video>
         </div>
         <div class="p-4 flex items-start justify-between gap-3">
           <div>
@@ -433,7 +433,7 @@
           <h4 id="mediaModalTitle" class="text-sm font-bold text-white">Media Title</h4>
           <p id="mediaModalSub" class="text-xs text-purple-300/70">GitHub Media</p>
         </div>
-        <a id="mediaDownloadBtn" href="#" target="_blank" download class="px-3.5 py-2 rounded-xl bg-amber-400 text-black font-bold text-xs flex items-center gap-1.5">
+        <a id="mediaDownloadBtn" href="#" target="_blank" rel="noopener noreferrer" download class="px-3.5 py-2 rounded-xl bg-amber-400 text-black font-bold text-xs flex items-center gap-1.5">
           <i class="fa-solid fa-download"></i> Open / Download
         </a>
       </div>
@@ -467,7 +467,8 @@
   </script>
 
   <script>
-    const STORAGE_KEY = "megaxx_gh_app_state_v2";
+    const STORAGE_KEY = "megaxx_gh_app_state_v3";
+    const LEGACY_STORAGE_KEY = "megaxx_gh_app_state_v2";
 
     let state = {
       currentTab: "home",
@@ -477,6 +478,7 @@
       adminUnlocked: false,
       activeVideo: null,
       selectedUploadFile: null,
+      syncInFlight: false,
       config: {
         githubUser: "mdbayzidahmed27168-ctrl",
         githubRepo: "Mega-XX",
@@ -502,8 +504,15 @@
       }
 
       try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-        state.config = { ...state.config, ...saved };
+        const rawSaved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY) || "{}";
+        const saved = JSON.parse(rawSaved);
+        if (saved && typeof saved === "object") {
+          state.config = {
+            ...state.config,
+            ...saved,
+            customItems: Array.isArray(saved.customItems) ? saved.customItems : (state.config.customItems || [])
+          };
+        }
       } catch (e) {
         console.warn("Saved settings could not be loaded:", e);
       }
@@ -534,6 +543,9 @@
         });
       }
 
+      // Bind persistent player listeners once so switching or fallback never triggers stale error toasts
+      setupMainVideoPlayerListeners();
+
       if (state.config.githubUser && state.config.githubRepo) {
         syncFromGitHub(false);
       } else {
@@ -542,6 +554,35 @@
       }
 
       checkSecretAdminRoute();
+    }
+
+    function setupMainVideoPlayerListeners() {
+      const player = document.getElementById("activeVideoPlayer");
+      if (!player || player.dataset.bound === "1") return;
+      player.dataset.bound = "1";
+
+      player.addEventListener("error", () => {
+        if (!state.activeVideo) return;
+        const currentSrc = player.currentSrc || player.src || "";
+        const fallback = state.activeVideo.fallbackUrl || "";
+
+        if (fallback && currentSrc !== fallback && !player.dataset.triedFallback) {
+          player.dataset.triedFallback = "1";
+          player.src = fallback;
+          player.load();
+          player.play().catch(() => {});
+          return;
+        }
+
+        if (player.dataset.userRequestedPlay === "1") {
+          player.dataset.userRequestedPlay = "0";
+          showToast("ভিডিও প্লে করা যাচ্ছে না। ফাইলটি MP4 (H.264) আছে কি না ও Repo Public কি না দেখুন।", "error");
+        }
+      });
+
+      player.addEventListener("playing", () => {
+        player.dataset.userRequestedPlay = "0";
+      });
     }
 
     function checkSecretAdminRoute() {
@@ -557,7 +598,7 @@
     function getAllItems() {
       const combined = [
         ...state.githubItems,
-        ...(state.config.customItems || [])
+        ...(Array.isArray(state.config.customItems) ? state.config.customItems : [])
       ];
       if (!state.searchQuery) return combined;
       return combined.filter(item =>
@@ -566,10 +607,19 @@
       );
     }
 
+    function encodeRepoPath(filePath) {
+      return String(filePath || "")
+        .split("/")
+        .filter(Boolean)
+        .map(seg => encodeURIComponent(seg))
+        .join("/");
+    }
+
     async function syncFromGitHub(showToastMsg = true) {
+      if (state.syncInFlight) return;
       const user = (state.config.githubUser || "").trim();
       const repo = (state.config.githubRepo || "").trim();
-      let branch = (state.config.githubBranch || "main").trim() || "main";
+      const branch = (state.config.githubBranch || "main").trim() || "main";
       const folder = (state.config.githubFolder || "").trim().replace(/^\/+|\/+$/g, "");
 
       if (!user || !repo) {
@@ -578,6 +628,7 @@
         return;
       }
 
+      state.syncInFlight = true;
       const syncIcon = document.getElementById("syncIcon");
       if (syncIcon) syncIcon.classList.add("fa-spin");
       updateRepoBadge("Syncing GitHub...", "bg-amber-400");
@@ -587,24 +638,34 @@
         if (state.config.githubToken) {
           headers["Authorization"] = `Bearer ${state.config.githubToken.trim()}`;
         }
-        // Auto-detect default branch if needed
-        let branchesToTry = [branch, branch === "main" ? "master" : "main"];
+
+        const branchesToTry = [branch];
+        if (branch !== "main") branchesToTry.push("main");
+        if (branch !== "master") branchesToTry.push("master");
+
         let files = [];
         let activeBranch = branch;
+        let lastStatus = 0;
 
         for (const b of branchesToTry) {
           const treeApiUrl = `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(b)}?recursive=1&t=${Date.now()}`;
           const response = await fetch(treeApiUrl, { headers });
+          lastStatus = response.status;
+
           if (response.ok) {
             const data = await response.json();
-            files = Array.isArray(data.tree) ? data.tree : [];
-            activeBranch = b;
-            break;
+            if (Array.isArray(data.tree)) {
+              files = data.tree;
+              activeBranch = b;
+              break;
+            }
           }
-          // Fallback to Contents API for this branch
-          const contentsPath = folder ? `contents/${encodeURIComponent(folder)}` : "contents";
+
+          const contentsPath = folder ? `contents/${encodeRepoPath(folder)}` : "contents";
           const contentsUrl = `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${contentsPath}?ref=${encodeURIComponent(b)}&t=${Date.now()}`;
           const contentsRes = await fetch(contentsUrl, { headers });
+          lastStatus = contentsRes.status;
+
           if (contentsRes.ok) {
             const contentsData = await contentsRes.json();
             files = (Array.isArray(contentsData) ? contentsData : []).map(entry => ({
@@ -617,19 +678,23 @@
             activeBranch = b;
             break;
           }
-          if (response.status === 403 || contentsRes.status === 403) {
-            throw new Error("GitHub API Rate Limit (403). Switching to Pages mode...");
-          }
         }
 
         if (!files.length) {
-          throw new Error("No files found via API. Check if repo is Public.");
+          if (lastStatus === 404) {
+            throw new Error("Repository not found or is Private.");
+          }
+          if (lastStatus === 403) {
+            throw new Error("GitHub API rate limit reached. Add a Token or try again later.");
+          }
+          throw new Error("No files found in repository.");
         }
 
         const videoExts = [".mp4", ".webm", ".ogg", ".mov", ".mkv", ".m4v", ".3gp"];
         const imageExts = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
         const audioExts = [".mp3", ".wav", ".aac", ".m4a"];
 
+        const isGhPagesHosted = window.location.hostname.endsWith(".github.io");
         const parsedItems = [];
 
         files.forEach((file, index) => {
@@ -638,10 +703,14 @@
 
           const fileName = file.path.split("/").pop();
           const lowerName = fileName.toLowerCase();
-          const encodedPath = file.path.split("/").map(encodeURIComponent).join("/");
-          // Prefer GitHub Pages direct URL first (fast & works on mobile), fallback to raw.githubusercontent
-          const pagesUrl = `https://${encodeURIComponent(user)}.github.io/${encodeURIComponent(repo)}/${encodedPath}`;
+          const encodedPath = encodeRepoPath(file.path);
+
           const rawUrl = file.download_url || `https://raw.githubusercontent.com/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${encodeURIComponent(activeBranch)}/${encodedPath}`;
+          const pagesUrl = `https://${encodeURIComponent(user)}.github.io/${encodeURIComponent(repo)}/${encodedPath}`;
+
+          // If running on GitHub Pages for this same repo, pagesUrl is same-origin/fast; otherwise prefer rawUrl with pagesUrl fallback
+          const primaryUrl = isGhPagesHosted ? pagesUrl : rawUrl;
+          const fallbackUrl = isGhPagesHosted ? rawUrl : pagesUrl;
 
           const cleanTitle = fileName
             .replace(/\.[^/.]+$/, "")
@@ -655,25 +724,25 @@
           if (isVideo) {
             const isShort = lowerName.includes("short") || lowerName.includes("reel") || lowerName.includes("vertical");
             parsedItems.push({
-              id: "gh_" + (file.sha || index),
+              id: "gh_" + (file.sha || `${index}_${encodeURIComponent(file.path)}`),
               title: cleanTitle,
               type: isShort ? "short" : "video",
               mediaSubtype: "video",
-              url: pagesUrl,
-              fallbackUrl: rawUrl,
+              url: primaryUrl,
+              fallbackUrl,
               thumb: "",
               source: `GitHub • ${user}/${repo}`,
               size: formatBytes(file.size)
             });
           } else if (isImage || isAudio) {
             parsedItems.push({
-              id: "gh_" + (file.sha || index),
+              id: "gh_" + (file.sha || `${index}_${encodeURIComponent(file.path)}`),
               title: cleanTitle,
               type: "media",
               mediaSubtype: isImage ? "image" : "audio",
-              url: pagesUrl,
-              fallbackUrl: rawUrl,
-              thumb: isImage ? pagesUrl : "",
+              url: primaryUrl,
+              fallbackUrl,
+              thumb: isImage ? primaryUrl : "",
               source: `GitHub • ${user}/${repo}`,
               size: formatBytes(file.size)
             });
@@ -682,17 +751,17 @@
 
         state.githubItems = parsedItems;
         updateRepoBadge(`Synced (${parsedItems.length} files)`, "bg-emerald-400");
-        autoDetectVideoOrientations();
         if (showToastMsg) {
           showToast(`Found ${parsedItems.length} video/media files from GitHub!`, "success");
         }
       } catch (err) {
         console.error(err);
-        updateRepoBadge("Sync failed - Make Repo Public", "bg-red-400");
+        updateRepoBadge("Sync failed - Check Repo/Token", "bg-red-400");
         if (showToastMsg) {
           showToast("GitHub Sync: " + err.message, "error");
         }
       } finally {
+        state.syncInFlight = false;
         if (syncIcon) syncIcon.classList.remove("fa-spin");
         renderAllViews();
       }
@@ -705,25 +774,7 @@
     function updateRepoBadge(text, dotColorClass) {
       const badge = document.getElementById("repoStatusBadge");
       if (!badge) return;
-      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotColorClass} inline-block"></span><span>${text}</span>`;
-    }
-
-    function autoDetectVideoOrientations() {
-      state.githubItems.forEach(item => {
-        if (item.mediaSubtype !== "video") return;
-        const tempVid = document.createElement("video");
-        tempVid.preload = "metadata";
-        tempVid.muted = true;
-        tempVid.src = item.url;
-        tempVid.onloadedmetadata = () => {
-          const detectedType = tempVid.videoHeight > tempVid.videoWidth ? "short" : "video";
-          if (item.type !== detectedType) {
-            item.type = detectedType;
-            renderAllViews();
-          }
-          tempVid.src = "";
-        };
-      });
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotColorClass} inline-block"></span><span>${escapeHtml(text)}</span>`;
     }
 
     function renderAllViews() {
@@ -763,7 +814,7 @@
                 <h2 class="text-lg sm:text-xl font-extrabold text-white leading-snug">${escapeHtml(firstVideo.title)}</h2>
                 <p class="text-xs text-purple-200/80">${escapeHtml(firstVideo.source || "GitHub Stream")}</p>
               </div>
-              <button onclick="openItemFromAnywhere('${firstVideo.id}')" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-extrabold text-xs flex items-center gap-2 shadow-lg shrink-0 transition">
+              <button onclick="openItemFromAnywhere('${escapeHtml(firstVideo.id)}')" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-extrabold text-xs flex items-center gap-2 shadow-lg shrink-0 transition">
                 <i class="fa-solid fa-play"></i>
                 <span>Watch Now</span>
               </button>
@@ -782,13 +833,13 @@
         } else {
           shortsSection.classList.remove("hidden");
           shortsRow.innerHTML = shorts.map(s => `
-            <div onclick="openShortById('${s.id}')" class="cursor-pointer w-28 sm:w-32 shrink-0 rounded-2xl overflow-hidden bg-cardDark border border-purple-700/40 relative group shadow-lg">
-              <div class="aspect-[9/16] bg-purple-950 relative overflow-hidden">
-                <video src="${escapeHtml(s.url)}#t=0.5" muted preload="metadata" class="w-full h-full object-cover opacity-85 group-hover:scale-105 transition duration-300"></video>
+            <div onclick="openShortById('${escapeHtml(s.id)}')" class="cursor-pointer w-28 sm:w-32 shrink-0 rounded-2xl overflow-hidden bg-cardDark border border-purple-700/40 relative group shadow-lg">
+              <div class="aspect-[9/16] bg-gradient-to-b from-purple-900/70 via-purple-950 to-black relative flex flex-col items-center justify-center p-2.5 overflow-hidden">
+                <div class="w-10 h-10 rounded-full bg-amber-400/90 text-black flex items-center justify-center shadow-lg group-hover:scale-110 transition">
+                  <i class="fa-solid fa-play ml-0.5 text-xs"></i>
+                </div>
+                <span class="mt-2 text-[9px] uppercase font-bold tracking-wider text-amber-300/90">SHORT</span>
                 <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent"></div>
-                <span class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 text-amber-400 flex items-center justify-center text-[10px]">
-                  <i class="fa-solid fa-bolt"></i>
-                </span>
                 <p class="absolute bottom-2 left-2 right-2 text-[11px] font-bold text-white line-clamp-2 leading-tight">${escapeHtml(s.title)}</p>
               </div>
             </div>
@@ -821,15 +872,20 @@
 
     function buildVideoCardHTML(item) {
       const isMediaImg = item.type === "media" && item.mediaSubtype === "image";
+      const isMediaAudio = item.type === "media" && item.mediaSubtype === "audio";
       const onErrAttr = item.fallbackUrl
         ? `onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeHtml(item.fallbackUrl)}';}"`
         : "";
+
       return `
-        <div onclick="openItemFromAnywhere('${item.id}')" class="cursor-pointer group rounded-2xl overflow-hidden bg-cardDark border border-purple-800/40 hover:border-amber-400/50 transition shadow-lg flex flex-col">
-          <div class="relative aspect-video bg-black overflow-hidden">
+        <div onclick="openItemFromAnywhere('${escapeHtml(item.id)}')" class="cursor-pointer group rounded-2xl overflow-hidden bg-cardDark border border-purple-800/40 hover:border-amber-400/50 transition shadow-lg flex flex-col">
+          <div class="relative aspect-video bg-gradient-to-br from-purple-950 via-[#1a0d30] to-black overflow-hidden flex items-center justify-center">
             ${isMediaImg
-              ? `<img src="${escapeHtml(item.url)}" ${onErrAttr} alt="${escapeHtml(item.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />`
-              : `<video src="${escapeHtml(item.url)}#t=0.5" ${onErrAttr} muted playsinline preload="metadata" class="w-full h-full object-cover opacity-90 group-hover:scale-105 transition duration-300"></video>`
+              ? `<img src="${escapeHtml(item.url)}" ${onErrAttr} alt="${escapeHtml(item.title)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />`
+              : `<div class="flex flex-col items-center gap-1.5 text-purple-300/80">
+                   <i class="fa-solid ${isMediaAudio ? 'fa-music text-2xl text-amber-400' : 'fa-film text-2xl text-purple-400/80'}"></i>
+                   <span class="text-[10px] font-semibold uppercase tracking-wider text-purple-200/70">${isMediaAudio ? 'Audio Track' : 'Tap to Stream'}</span>
+                 </div>`
             }
             <div class="absolute inset-0 bg-black/25 group-hover:bg-black/10 transition flex items-center justify-center">
               <div class="w-11 h-11 rounded-full bg-amber-400/95 text-black flex items-center justify-center shadow-xl group-hover:scale-110 transition">
@@ -844,7 +900,7 @@
             <h4 class="text-xs sm:text-sm font-bold text-white line-clamp-2 group-hover:text-amber-300 transition">${escapeHtml(item.title)}</h4>
             <div class="flex items-center justify-between mt-2 text-[11px] text-purple-300/70">
               <span class="truncate"><i class="fa-brands fa-github mr-1"></i>${escapeHtml(item.source || "GitHub")}</span>
-              ${item.size ? `<span>${item.size}</span>` : ""}
+              ${item.size ? `<span>${escapeHtml(item.size)}</span>` : ""}
             </div>
           </div>
         </div>
@@ -864,24 +920,25 @@
               <i class="fa-solid fa-bolt"></i>
             </div>
             <h3 class="text-sm font-bold text-white">No Short Videos Yet</h3>
-            <p class="text-xs text-purple-200/70 max-w-xs">Upload any vertical/portrait video to GitHub and it will appear here automatically.</p>
+            <p class="text-xs text-purple-200/70 max-w-xs">Upload any short or vertical video to GitHub and it will appear here automatically.</p>
           </div>
         `;
         return;
       }
 
       container.innerHTML = shorts.map((s, idx) => `
-        <div id="short-slide-${s.id}" class="snap-item relative w-full bg-black flex items-center justify-center overflow-hidden">
+        <div id="short-slide-${escapeHtml(s.id)}" class="snap-item relative w-full bg-black flex items-center justify-center overflow-hidden">
           <video
             src="${escapeHtml(s.url)}"
-            ${s.fallbackUrl ? `onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeHtml(s.fallbackUrl)}';}"` : ""}
+            ${s.fallbackUrl ? `data-fallback="${escapeHtml(s.fallbackUrl)}"` : ""}
+            onerror="if(!this.dataset.fb && this.dataset.fallback){this.dataset.fb='1';this.src=this.dataset.fallback;this.load();}"
             loop
             playsinline
             controls
             preload="metadata"
             class="w-full h-full object-contain bg-black"
           ></video>
-          <div class="pointer-events-none absolute bottom-14 left-4 right-14 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-3 rounded-2xl">
+          <div class="pointer-events-none bottom-14 left-4 right-14 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-3 rounded-2xl absolute">
             <span class="inline-block px-2 py-0.5 rounded bg-amber-400 text-black text-[10px] font-extrabold mb-1">MEGA XX SHORT #${idx + 1}</span>
             <h3 class="text-sm font-bold text-white drop-shadow">${escapeHtml(s.title)}</h3>
             <p class="text-[11px] text-purple-200/80">${escapeHtml(s.source || "GitHub")}</p>
@@ -935,15 +992,18 @@
 
       grid.innerHTML = mediaItems.map(m => {
         const isAudio = m.mediaSubtype === "audio";
+        const onErrAttr = m.fallbackUrl
+          ? `onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeHtml(m.fallbackUrl)}';}"`
+          : "";
         return `
-          <div onclick="openMediaLightbox('${m.id}')" class="cursor-pointer group rounded-2xl overflow-hidden bg-cardDark border border-purple-800/40 hover:border-amber-400/50 transition shadow-md">
+          <div onclick="openMediaLightbox('${escapeHtml(m.id)}')" class="cursor-pointer group rounded-2xl overflow-hidden bg-cardDark border border-purple-800/40 hover:border-amber-400/50 transition shadow-md">
             <div class="aspect-square bg-purple-950/70 relative flex items-center justify-center overflow-hidden">
               ${isAudio
                 ? `<div class="flex flex-col items-center gap-2 text-amber-400">
                      <i class="fa-solid fa-music text-3xl"></i>
                      <span class="text-[10px] uppercase font-bold tracking-wider text-purple-200">Audio File</span>
                    </div>`
-                : `<img src="${escapeHtml(m.url)}" alt="${escapeHtml(m.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />`
+                : `<img src="${escapeHtml(m.url)}" ${onErrAttr} alt="${escapeHtml(m.title)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />`
               }
             </div>
             <div class="p-2.5">
@@ -968,19 +1028,19 @@
       }
 
       listEl.innerHTML = items.map(item => {
-        const isCustom = item.id.startsWith("custom_");
+        const isCustom = String(item.id).startsWith("custom_");
         return `
           <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-purple-950/50 border border-purple-800/40">
             <div class="min-w-0 flex-1">
               <p class="text-xs font-bold text-white truncate">${escapeHtml(item.title)}</p>
-              <p class="text-[10px] text-purple-300/70 truncate">${item.type.toUpperCase()} • ${escapeHtml(item.source || "GitHub")}</p>
+              <p class="text-[10px] text-purple-300/70 truncate">${escapeHtml(item.type.toUpperCase())} • ${escapeHtml(item.source || "GitHub")}</p>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="openItemFromAnywhere('${item.id}')" class="px-2.5 py-1 rounded-lg bg-purple-800/70 text-amber-300 text-[11px] font-semibold">
+              <button onclick="openItemFromAnywhere('${escapeHtml(item.id)}')" class="px-2.5 py-1 rounded-lg bg-purple-800/70 text-amber-300 text-[11px] font-semibold">
                 Play
               </button>
               ${isCustom ? `
-                <button onclick="deleteCustomItem('${item.id}')" class="p-1.5 rounded-lg bg-red-950/70 text-red-300 text-xs">
+                <button onclick="deleteCustomItem('${escapeHtml(item.id)}')" class="p-1.5 rounded-lg bg-red-950/70 text-red-300 text-xs">
                   <i class="fa-solid fa-trash"></i>
                 </button>
               ` : `
@@ -1010,6 +1070,10 @@
 
       if (tabName !== "shorts") {
         document.querySelectorAll("#shortsContainer video").forEach(v => v.pause());
+      }
+      if (tabName !== "videos") {
+        const mainPlayer = document.getElementById("activeVideoPlayer");
+        if (mainPlayer) mainPlayer.pause();
       }
 
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1042,7 +1106,7 @@
     function openItemFromAnywhere(id) {
       const item = getAllItems().find(i => i.id === id);
       if (!item) {
-        showToast("ভিডিওটি খুঁজে পাওয়া যায়নি, একবার Refresh দিন", "warning");
+        showToast("ভিডিওটি পাওয়া যায়নি, একবার Refresh দিন", "warning");
         return;
       }
 
@@ -1058,27 +1122,35 @@
 
       switchTab("videos");
       state.activeVideo = item;
+
       const card = document.getElementById("mainVideoPlayerCard");
       const player = document.getElementById("activeVideoPlayer");
-      document.getElementById("activeVideoTitle").textContent = item.title;
-      document.getElementById("activeVideoMeta").textContent = item.source || "GitHub Video";
-      card.classList.remove("hidden");
+      const titleEl = document.getElementById("activeVideoTitle");
+      const metaEl = document.getElementById("activeVideoMeta");
 
-      // Primary URL fail korle automatic fallback URL diye load korbe
-      player.onerror = () => {
-        if (item.fallbackUrl && player.src !== item.fallbackUrl) {
-          player.src = item.fallbackUrl;
-          player.load();
-          player.play().catch(() => {});
-        } else {
-          showToast("ভিডিও ফাইলটি লোড হতে সমস্যা হচ্ছে। রিপোজিটরি Public আছে কি না দেখুন।", "error");
+      if (titleEl) titleEl.textContent = item.title;
+      if (metaEl) metaEl.textContent = item.source || "GitHub Video";
+      if (card) card.classList.remove("hidden");
+
+      if (player) {
+        delete player.dataset.triedFallback;
+        player.dataset.userRequestedPlay = "1";
+        player.pause();
+        player.removeAttribute("src");
+        player.src = item.url;
+        player.load();
+
+        const playPromise = player.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(() => {
+            // Autoplay with sound may require tap on some browsers; controls remain ready
+          });
         }
-      };
+      }
 
-      player.src = item.url;
-      player.load();
-      card.scrollIntoView({ behavior: "smooth", block: "center" });
-      player.play().catch(() => {});
+      if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
     }
 
     function openShortById(id) {
@@ -1088,17 +1160,25 @@
         if (slide) {
           slide.scrollIntoView({ behavior: "smooth" });
           const vid = slide.querySelector("video");
-          if (vid) vid.play().catch(() => {});
+          if (vid) {
+            vid.play().catch(() => {});
+          }
         }
-      }, 100);
+      }, 120);
     }
 
     function closeMainPlayer() {
       const player = document.getElementById("activeVideoPlayer");
-      player.pause();
-      player.src = "";
-      document.getElementById("mainVideoPlayerCard").classList.add("hidden");
       state.activeVideo = null;
+      if (player) {
+        player.dataset.userRequestedPlay = "0";
+        delete player.dataset.triedFallback;
+        player.pause();
+        player.removeAttribute("src");
+        player.load();
+      }
+      const card = document.getElementById("mainVideoPlayerCard");
+      if (card) card.classList.add("hidden");
     }
 
     function copyCurrentVideoLink() {
@@ -1112,29 +1192,40 @@
       if (!item) return;
       const modal = document.getElementById("mediaModal");
       const body = document.getElementById("mediaModalBody");
-      document.getElementById("mediaModalTitle").textContent = item.title;
-      document.getElementById("mediaModalSub").textContent = item.source || "GitHub Media";
-      document.getElementById("mediaDownloadBtn").href = item.url;
+      const titleEl = document.getElementById("mediaModalTitle");
+      const subEl = document.getElementById("mediaModalSub");
+      const dlBtn = document.getElementById("mediaDownloadBtn");
 
-      if (item.mediaSubtype === "audio") {
-        body.innerHTML = `
-          <div class="p-8 w-full flex flex-col items-center gap-4">
-            <div class="w-20 h-20 rounded-full bg-purple-900/60 border border-amber-400/40 flex items-center justify-center text-amber-400 text-3xl">
-              <i class="fa-solid fa-headphones"></i>
+      if (titleEl) titleEl.textContent = item.title;
+      if (subEl) subEl.textContent = item.source || "GitHub Media";
+      if (dlBtn) dlBtn.href = item.url;
+
+      if (body) {
+        if (item.mediaSubtype === "audio") {
+          body.innerHTML = `
+            <div class="p-8 w-full flex flex-col items-center gap-4">
+              <div class="w-20 h-20 rounded-full bg-purple-900/60 border border-amber-400/40 flex items-center justify-center text-amber-400 text-3xl">
+                <i class="fa-solid fa-headphones"></i>
+              </div>
+              <audio src="${escapeHtml(item.url)}" controls autoplay class="w-full max-w-md"></audio>
             </div>
-            <audio src="${escapeHtml(item.url)}" controls autoplay class="w-full max-w-md"></audio>
-          </div>
-        `;
-      } else {
-        body.innerHTML = `<img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.title)}" class="max-h-[70vh] w-auto object-contain" />`;
+          `;
+        } else {
+          const onErrAttr = item.fallbackUrl
+            ? `onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeHtml(item.fallbackUrl)}';}"`
+            : "";
+          body.innerHTML = `<img src="${escapeHtml(item.url)}" ${onErrAttr} alt="${escapeHtml(item.title)}" class="max-h-[70vh] w-auto object-contain" />`;
+        }
       }
 
-      modal.classList.remove("hidden");
+      if (modal) modal.classList.remove("hidden");
     }
 
     function closeMediaModal() {
-      document.getElementById("mediaModalBody").innerHTML = "";
-      document.getElementById("mediaModal").classList.add("hidden");
+      const body = document.getElementById("mediaModalBody");
+      const modal = document.getElementById("mediaModal");
+      if (body) body.innerHTML = "";
+      if (modal) modal.classList.add("hidden");
     }
 
     function unlockAdminPanel() {
@@ -1212,8 +1303,8 @@
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => {
-          const base64 = String(reader.result || "").split(",")[1];
-          resolve(base64);
+          const parts = String(reader.result || "").split(",");
+          resolve(parts.length > 1 ? parts[1] : "");
         };
         reader.onerror = () => reject(new Error("ফাইল পড়া যায়নি"));
         reader.readAsDataURL(file);
@@ -1266,7 +1357,6 @@
 
       try {
         if (ghToken) {
-          // 1. Direct upload using GitHub Contents API from Admin Panel
           if (file.size > 25 * 1024 * 1024) {
             throw new Error("ডাইরেক্ট ব্রাউজার আপলোডে সর্বোচ্চ 25MB ফাইল দেওয়া যাবে। বড় ফাইল সরাসরি GitHub থেকে আপলোড করুন।");
           }
@@ -1274,7 +1364,7 @@
           const base64Content = await fileToBase64(file);
           const safeFileName = buildSafeUploadName(file.name, category);
           const repoPath = folder ? `${folder}/${safeFileName}` : safeFileName;
-          const encodedPath = repoPath.split("/").map(encodeURIComponent).join("/");
+          const encodedPath = encodeRepoPath(repoPath);
           const apiUrl = `https://api.github.com/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/contents/${encodedPath}`;
 
           const ghHeaders = {
@@ -1283,7 +1373,6 @@
             "Content-Type": "application/json"
           };
 
-          // Check if file exists to get sha for overwrite
           let existingSha = null;
           const checkRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers: ghHeaders });
           if (checkRes.ok) {
@@ -1316,7 +1405,6 @@
           state.config.githubToken = ghToken;
           persistConfig();
         } else {
-          // 2. Fallback upload via Cloudflare Worker if Worker URL is provided
           const form = new FormData();
           form.append("file", file, file.name);
           form.append("owner", user);
@@ -1431,10 +1519,14 @@
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
     function copyTextToClipboard(text) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
       const textarea = document.createElement("textarea");
       textarea.value = text;
       textarea.style.position = "fixed";

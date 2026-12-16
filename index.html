@@ -1041,7 +1041,10 @@
 
     function openItemFromAnywhere(id) {
       const item = getAllItems().find(i => i.id === id);
-      if (!item) return;
+      if (!item) {
+        showToast("ভিডিওটি খুঁজে পাওয়া যায়নি, একবার Refresh দিন", "warning");
+        return;
+      }
 
       if (item.type === "media") {
         openMediaLightbox(id);
@@ -1060,13 +1063,21 @@
       document.getElementById("activeVideoTitle").textContent = item.title;
       document.getElementById("activeVideoMeta").textContent = item.source || "GitHub Video";
       card.classList.remove("hidden");
+
+      // Primary URL fail korle automatic fallback URL diye load korbe
       player.onerror = () => {
         if (item.fallbackUrl && player.src !== item.fallbackUrl) {
           player.src = item.fallbackUrl;
+          player.load();
           player.play().catch(() => {});
+        } else {
+          showToast("ভিডিও ফাইলটি লোড হতে সমস্যা হচ্ছে। রিপোজিটরি Public আছে কি না দেখুন।", "error");
         }
       };
+
       player.src = item.url;
+      player.load();
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
       player.play().catch(() => {});
     }
 
@@ -1337,57 +1348,6 @@
           btn.disabled = false;
           btn.innerHTML = `<i class="fa-solid fa-upload"></i><span>Upload to GitHub Repository</span>`;
         }
-      }
-    }
-
-    function handleFileSelect(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      state.selectedUploadFile = file;
-      document.getElementById("selectedFileName").textContent = `${file.name} (${formatBytes(file.size)})`;
-      if (!document.getElementById("uploadTitle").value.trim()) {
-        document.getElementById("uploadTitle").value = file.name.replace(/\.[^/.]+$/, "");
-      }
-    }
-
-    async function uploadFileToGitHub() {
-      const btn = document.getElementById("btnDirectUpload");
-      const user = (document.getElementById("cfgGithubUser")?.value || state.config.githubUser || "").trim();
-      const repo = (document.getElementById("cfgGithubRepo")?.value || state.config.githubRepo || "").trim();
-      const branch = (document.getElementById("cfgGithubBranch")?.value || state.config.githubBranch || "main").trim() || "main";
-      const folder = (document.getElementById("cfgGithubFolder")?.value || state.config.githubFolder || "").trim().replace(/^\/+|\/+$/g, "");
-      const endpoint = (document.getElementById("cfgUploadEndpoint")?.value || state.config.uploadEndpoint || "").trim();
-      const fileInput = document.getElementById("fileUploadInput");
-      const file = state.selectedUploadFile || fileInput?.files?.[0] || null;
-      const category = document.getElementById("uploadCategory")?.value || "video";
-      const title = document.getElementById("uploadTitle")?.value.trim() || file?.name || "Video";
-
-      if (!user || !repo) { showToast("GitHub Username এবং Repository পূরণ করুন", "warning"); return; }
-      if (!endpoint) { showToast("Worker URL দেওয়া নেই। সরাসরি GitHub-এ ফাইল আপলোড করে Refresh চাপুন।", "warning"); return; }
-      if (!file) { showToast("আগে ভিডিও/ফাইল নির্বাচন করুন", "warning"); fileInput?.click(); return; }
-
-      if (btn) { btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Uploading...</span>`; }
-      try {
-        const form = new FormData();
-        form.append("file", file, file.name);
-        form.append("owner", user);
-        form.append("repo", repo);
-        form.append("branch", branch);
-        form.append("folder", folder);
-        form.append("category", category);
-        form.append("title", title);
-        const res = await fetch(endpoint, { method: "POST", body: form });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) throw new Error(data.error || `Upload failed (${res.status})`);
-
-        showToast("ভিডিও আপলোড হয়েছে! Sync হচ্ছে...", "success");
-        state.selectedUploadFile = null;
-        if (fileInput) fileInput.value = "";
-        await syncFromGitHub(true);
-      } catch (err) {
-        showToast("Upload failed: " + err.message, "error");
-      } finally {
-        if (btn) { btn.disabled = false; btn.innerHTML = `<i class="fa-solid fa-upload"></i><span>Upload to GitHub Repository</span>`; }
       }
     }
 

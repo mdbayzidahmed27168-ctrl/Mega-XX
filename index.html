@@ -312,6 +312,13 @@
           </div>
 
           <div class="pt-1">
+            <label class="block text-[11px] font-semibold text-purple-300 mb-1">Video 5-6s Watch Redirect Smartlink URL</label>
+            <input id="cfgVideoWatchSmartlink" type="url" placeholder="https://auctionr.org/4/2d18e05a9d691d3b56a50f5f60c3c23b"
+              class="w-full bg-purple-950/60 border border-purple-700/50 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
+            <p class="text-[10px] text-purple-300/70 mt-1">অ্যাপের যেকোনো ভিডিও প্লে করে ৫-৬ সেকেন্ড দেখার সাথে সাথে ইউজারকে এই লিংকে নিয়ে যাবে।</p>
+          </div>
+
+          <div class="pt-1">
             <label class="block text-[11px] font-semibold text-purple-300 mb-1">Download Gate Smartlink URL</label>
             <input id="cfgDownloadSmartlink" type="url" placeholder="https://asiafilm.org/4/3ebf7ea525ab0370a9a260d0dc7c8ab5"
               class="w-full bg-purple-950/60 border border-purple-700/50 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
@@ -506,6 +513,7 @@
       "githubRepo": "Mega-XX",
       "githubBranch": "main",
       "githubFolder": "",
+      "videoWatchSmartlink": "https://auctionr.org/4/2d18e05a9d691d3b56a50f5f60c3c23b",
       "downloadSmartlink": "https://asiafilm.org/4/3ebf7ea525ab0370a9a260d0dc7c8ab5",
       "uploadEndpoint": "",
       "adminPin": "1234",
@@ -516,7 +524,9 @@
   <script>
     const STORAGE_KEY = "megaxx_gh_app_state_v3";
     const LEGACY_STORAGE_KEY = "megaxx_gh_app_state_v2";
+    const DEFAULT_VIDEO_WATCH_SMARTLINK = "https://auctionr.org/4/2d18e05a9d691d3b56a50f5f60c3c23b";
     const DEFAULT_SMARTLINK = "https://asiafilm.org/4/3ebf7ea525ab0370a9a260d0dc7c8ab5";
+    const VIDEO_WATCH_REDIRECT_DONE_KEY = "megaxx_video_watch_redirect_done_v1";
 
     let state = {
       currentTab: "home",
@@ -534,6 +544,7 @@
         githubRepo: "Mega-XX",
         githubBranch: "main",
         githubFolder: "",
+        videoWatchSmartlink: DEFAULT_VIDEO_WATCH_SMARTLINK,
         downloadSmartlink: DEFAULT_SMARTLINK,
         githubToken: "",
         uploadEndpoint: "",
@@ -561,6 +572,9 @@
           state.config = {
             ...state.config,
             ...saved,
+            videoWatchSmartlink: saved.videoWatchSmartlink !== undefined
+              ? saved.videoWatchSmartlink
+              : (state.config.videoWatchSmartlink || DEFAULT_VIDEO_WATCH_SMARTLINK),
             downloadSmartlink: saved.downloadSmartlink || state.config.downloadSmartlink || DEFAULT_SMARTLINK,
             customItems: Array.isArray(saved.customItems) ? saved.customItems : (state.config.customItems || [])
           };
@@ -577,6 +591,7 @@
       setValIfExists("cfgGithubRepo", state.config.githubRepo || "");
       setValIfExists("cfgGithubBranch", state.config.githubBranch || "main");
       setValIfExists("cfgGithubFolder", state.config.githubFolder || "");
+      setValIfExists("cfgVideoWatchSmartlink", state.config.videoWatchSmartlink || DEFAULT_VIDEO_WATCH_SMARTLINK);
       setValIfExists("cfgDownloadSmartlink", state.config.downloadSmartlink || DEFAULT_SMARTLINK);
       setValIfExists("cfgGithubToken", state.config.githubToken || "");
       setValIfExists("cfgUploadEndpoint", state.config.uploadEndpoint || "");
@@ -597,6 +612,7 @@
       }
 
       setupMainVideoPlayerListeners();
+      setupVideoWatchRedirectTracker();
 
       if (state.config.githubUser && state.config.githubRepo) {
         syncFromGitHub(false);
@@ -606,6 +622,81 @@
       }
 
       checkSecretAdminRoute();
+    }
+
+    function setupVideoWatchRedirectTracker() {
+      if (window.__megaxxWatchTrackerAttached) return;
+      window.__megaxxWatchTrackerAttached = true;
+
+      let activeWatchSeconds = 0;
+      let lastTickTimestamp = null;
+      let redirectTriggered = false;
+
+      const isAdminMode = () => {
+        const searchStr = window.location.search.toLowerCase();
+        const hashStr = window.location.hash.toLowerCase();
+        return state.currentTab === "admin" || searchStr.includes("megaadmin") || hashStr.includes("megaadmin");
+      };
+
+      const hasAlreadyRedirectedInSession = () => {
+        try {
+          return sessionStorage.getItem(VIDEO_WATCH_REDIRECT_DONE_KEY) === "1";
+        } catch (e) {
+          return redirectTriggered;
+        }
+      };
+
+      const markRedirectedInSession = () => {
+        redirectTriggered = true;
+        try {
+          sessionStorage.setItem(VIDEO_WATCH_REDIRECT_DONE_KEY, "1");
+        } catch (e) {}
+      };
+
+      const triggerVideoWatchRedirect = () => {
+        if (redirectTriggered || hasAlreadyRedirectedInSession() || isAdminMode()) return;
+        const targetUrl = (state.config.videoWatchSmartlink || DEFAULT_VIDEO_WATCH_SMARTLINK).trim();
+        if (!targetUrl) return;
+
+        markRedirectedInSession();
+        document.querySelectorAll("video").forEach(v => {
+          try { v.pause(); } catch (e) {}
+        });
+        window.location.href = targetUrl;
+      };
+
+      const trackPlaybackProgress = (e) => {
+        const videoEl = e.target;
+        if (!videoEl || videoEl.tagName !== "VIDEO") return;
+        if (redirectTriggered || hasAlreadyRedirectedInSession() || isAdminMode()) return;
+        if (videoEl.paused || videoEl.ended || videoEl.readyState < 2) {
+          lastTickTimestamp = null;
+          return;
+        }
+
+        const now = performance.now();
+        if (lastTickTimestamp !== null) {
+          const deltaSec = (now - lastTickTimestamp) / 1000;
+          if (deltaSec > 0 && deltaSec < 1.5) {
+            activeWatchSeconds += deltaSec;
+          }
+        }
+        lastTickTimestamp = now;
+
+        if (activeWatchSeconds >= 5.5 || videoEl.currentTime >= 5.5) {
+          triggerVideoWatchRedirect();
+        }
+      };
+
+      const resetTickOnPause = (e) => {
+        if (e.target && e.target.tagName === "VIDEO") {
+          lastTickTimestamp = null;
+        }
+      };
+
+      document.addEventListener("timeupdate", trackPlaybackProgress, true);
+      document.addEventListener("pause", resetTickOnPause, true);
+      document.addEventListener("ended", resetTickOnPause, true);
     }
 
     function setupMainVideoPlayerListeners() {
@@ -1483,6 +1574,7 @@
       state.config.githubRepo = document.getElementById("cfgGithubRepo").value.trim();
       state.config.githubBranch = document.getElementById("cfgGithubBranch").value.trim() || "main";
       state.config.githubFolder = document.getElementById("cfgGithubFolder").value.trim();
+      state.config.videoWatchSmartlink = (document.getElementById("cfgVideoWatchSmartlink")?.value || DEFAULT_VIDEO_WATCH_SMARTLINK).trim();
       state.config.downloadSmartlink = (document.getElementById("cfgDownloadSmartlink")?.value || DEFAULT_SMARTLINK).trim() || DEFAULT_SMARTLINK;
       state.config.githubToken = document.getElementById("cfgGithubToken").value.trim();
       state.config.uploadEndpoint = document.getElementById("cfgUploadEndpoint").value.trim();
@@ -1698,6 +1790,7 @@
         githubRepo: state.config.githubRepo,
         githubBranch: state.config.githubBranch || "main",
         githubFolder: state.config.githubFolder || "",
+        videoWatchSmartlink: state.config.videoWatchSmartlink || DEFAULT_VIDEO_WATCH_SMARTLINK,
         downloadSmartlink: state.config.downloadSmartlink || DEFAULT_SMARTLINK,
         uploadEndpoint: state.config.uploadEndpoint || "",
         adminPin: state.config.adminPin || "1234",
